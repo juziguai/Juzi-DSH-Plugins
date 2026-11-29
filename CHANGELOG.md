@@ -1,5 +1,24 @@
 # 更新日志
 
+## [0.1.42] - 2026-11-29
+
+### 新增
+
+- 五大插件全面原生融入 DSH `0.2.2-rc.5`（市场安装来源固定至源码提交 `39bd7e7`，其余 5 个插件版本与固定来源保持不变）：
+  - **文本引用与批注 `0.1.4`**（`@juzi/dsh-quote-annotate`）：接入官方 `conversation.chat.text-interaction`（`key: 'quote'`，`priority: -1`）合一双按钮选区胶囊「引用 | 批注引用」，彻底消除与官方内置引用条的双浮条重叠；接入 `plugins.bundle.config` 融合模式切换卡片，并保持对 DSH `0.2.1` 的自动兼容回退。
+  - **大肥鱼-语音 `0.5.1`**（`@juzi/dsh-breeze`）：常驻语音入口移至输入框右侧 `conversation.input.right` 紧凑触发器与弹层（与官方语音输入麦克风对称），`conversation.input.dock` 改为空闲零占位、仅播放/生成/报错时展开迷你播报条（新增暂停/继续控制）；适配 `sidebar.panellist` `{ size, active }` 图标协议并接入 `plugins.bundle.config` 快捷配置卡片。
+  - **轮次变更 `0.1.6`**（`@juzi/dsh-changes`）：清晰定位为「轮次变更」（突出按对话轮次追踪及非 Git 目录可用，与官方 Forge「变更请求」互补）；差异区支持一键「引用到草稿」（优先原生 `input.insertQuote`，旧版走 `slash/input-insert-text` 降级），并接入 `plugins.bundle.config` 概览卡。
+  - **记忆 `0.2.1`**（`@juzi/dsh-memory`）：接入 `conversation.chat.turnTail` 完成回合尾部记忆状态卡（按会话共享缓存合并拉取，仅在采集失败/提炼未完/新采集/待审候选时展示，空闲零占位）；适配 `sidebar.panellist` `{ size, active }` 协议并接入 `plugins.bundle.config` 同步配置。
+  - **电脑控制 `1.1.7`**（`@juzi/juzi-win-dsh`）：保持 21 项 Python MCP 工具与独立 stdio 入口完全不变；对标官方 `dsh-cua` 新增 `plugins.bundle.config` 运行态/安全策略面板与只读 `/api/juzi.win.status` 环境探活接口（headless 自动跳过），增强 13 类桌面写操作的结构化中英文脱敏审批摘要。
+
+### 变更
+
+- `.github/workflows/verify.yml` 官方契约验证运行时与市场校验器矩阵及仓库文档验收口径同步升级至 DSH `0.2.2-rc.5`。
+
+### 修复
+
+- 跨模型交叉复核修补并发、降级与安全边界：`dsh-quote-annotate` 严防缺失会话控制器时跨会话误写；`dsh-changes` 未展开差异按需拉取增加 `draftRev` 锁定与请求中止防覆写；`dsh-breeze` 配置保存失败不再污染本地缓存、补齐序号锁防旧刷新回写及语速滑块防抖；`dsh-memory` 补齐卸载即中止与 `connection/reset` 跨代防漂移；`juzi-win-dsh` 强化 `chrome_cdp.fill` 强制脱敏并改为 21 工具精确就绪校验。
+
 ## [0.1.41] - 2026-11-29
 
 ### 新增

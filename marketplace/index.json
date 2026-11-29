@@ -96,20 +96,20 @@
       },
       "name": "@juzi/dsh-quote-annotate",
       "repository": {
-        "url": "https://github.com/juziguai/Juzi-DSH-Plugins.git",
+        "url": "https://github.com/juziguai/Juzi-DSH-Plugins",
         "directory": "plugins/dsh-quote-annotate"
       },
       "versions": [
         {
-          "version": "0.1.3",
-          "publishTimestamp": 1794760139,
+          "version": "0.1.4",
+          "publishTimestamp": 1795962106,
           "engines": {
             "dsh": ">=0.2.1-rc.3 <0.2.3-0"
           },
           "source": {
             "type": "git",
-            "url": "https://github.com/juziguai/Juzi-DSH-Plugins.git",
-            "commit": "1b40565ec2d312e76b2ab531d11d1ccdea1c9290",
+            "url": "https://github.com/juziguai/Juzi-DSH-Plugins",
+            "commit": "39bd7e7687151ed248d79cbc86bae855dadacac2",
             "path": "plugins/dsh-quote-annotate"
           }
         }
@@ -117,12 +117,12 @@
     },
     {
       "title": {
-        "en": "Changes",
-        "zh": "变更"
+        "en": "Turn Changes",
+        "zh": "轮次变更"
       },
       "description": {
-        "en": "Live per-turn file changes and diffs in the right sidebar. Requires local Git; history lasts only for the current Host run.",
-        "zh": "在右侧实时查看本轮与历史轮次的文件修改、增删行数和差异。需要本机 Git；仅保留本次运行记录。"
+        "en": "Live per-turn file changes, diffs, and one-click quote-to-draft in the right sidebar; works in non-Git directories and complements Forge. History lasts only for the current Host run.",
+        "zh": "在右侧按对话轮次实时追踪文件修改、查看差异并一键引用到草稿（非 Git 目录可用，与官方 Forge 变更请求互补）；仅保留本次运行记录。"
       },
       "author": "Juzi",
       "metadata": {
@@ -138,20 +138,20 @@
       },
       "name": "@juzi/dsh-changes",
       "repository": {
-        "url": "https://github.com/juziguai/Juzi-DSH-Plugins.git",
+        "url": "https://github.com/juziguai/Juzi-DSH-Plugins",
         "directory": "plugins/dsh-changes"
       },
       "versions": [
         {
-          "version": "0.1.5",
-          "publishTimestamp": 1794760139,
+          "version": "0.1.6",
+          "publishTimestamp": 1795962106,
           "engines": {
             "dsh": ">=0.2.1-rc.3 <0.2.3-0"
           },
           "source": {
             "type": "git",
-            "url": "https://github.com/juziguai/Juzi-DSH-Plugins.git",
-            "commit": "1b40565ec2d312e76b2ab531d11d1ccdea1c9290",
+            "url": "https://github.com/juziguai/Juzi-DSH-Plugins",
+            "commit": "39bd7e7687151ed248d79cbc86bae855dadacac2",
             "path": "plugins/dsh-changes"
           }
         }
@@ -285,8 +285,8 @@
         "zh": "电脑控制"
       },
       "description": {
-        "en": "Seventeen Windows MCP tools for windows, screenshots, input, window management, drag/hover, waits, clipboard, app launching and OCR. Requires Python and Pillow; confirmation modes supported.",
-        "zh": "17个Windows桌面MCP工具：窗口、截图、输入、窗口管理、拖拽悬停、等待、剪贴板、应用启动与OCR找字。支持确认模式；需Python和Pillow。"
+        "en": "Twenty-one Windows MCP tools for UIA inspection, OCR, WGC/desktop screenshots, input, window management, Chrome/Edge CDP, and remote SSH bridge, with DSH native status and approval summary UI. Requires Python and Pillow.",
+        "zh": "21 个 Windows 桌面 MCP 工具：UIA 控件树、OCR 读屏、截图、输入、窗口管理、Chrome/Edge CDP 与远程 SSH 桥接，内置 DSH 状态安全面板与结构化脱敏审批摘要；需 Python 和 Pillow。"
       },
       "author": "Juzi",
       "metadata": {
@@ -303,20 +303,20 @@
       },
       "name": "@juzi/juzi-win-dsh",
       "repository": {
-        "url": "https://github.com/juziguai/Juzi-DSH-Plugins.git",
+        "url": "https://github.com/juziguai/Juzi-DSH-Plugins",
         "directory": "plugins/juzi-win-dsh"
       },
       "versions": [
         {
-          "version": "1.1.6",
-          "publishTimestamp": 1795517959,
+          "version": "1.1.7",
+          "publishTimestamp": 1795962106,
           "engines": {
             "dsh": ">=0.2.1-rc.2 <0.2.3-0"
           },
           "source": {
             "type": "git",
-            "url": "https://github.com/juziguai/Juzi-DSH-Plugins.git",
-            "commit": "0769b063d095c79d2d9fe0a917c7d1c7e9a81621",
+            "url": "https://github.com/juziguai/Juzi-DSH-Plugins",
+            "commit": "39bd7e7687151ed248d79cbc86bae855dadacac2",
             "path": "plugins/juzi-win-dsh"
           }
         }
@@ -385,20 +385,20 @@
       },
       "name": "@juzi/dsh-memory",
       "repository": {
-        "url": "https://github.com/juziguai/Juzi-DSH-Plugins.git",
+        "url": "https://github.com/juziguai/Juzi-DSH-Plugins",
         "directory": "plugins/dsh-memory"
       },
       "versions": [
         {
-          "version": "0.2.0",
-          "publishTimestamp": 1794760139,
+          "version": "0.2.1",
+          "publishTimestamp": 1795962106,
           "engines": {
             "dsh": ">=0.2.2-rc.1 <0.2.3-0"
           },
           "source": {
             "type": "git",
-            "url": "https://github.com/juziguai/Juzi-DSH-Plugins.git",
-            "commit": "1b40565ec2d312e76b2ab531d11d1ccdea1c9290",
+            "url": "https://github.com/juziguai/Juzi-DSH-Plugins",
+            "commit": "39bd7e7687151ed248d79cbc86bae855dadacac2",
             "path": "plugins/dsh-memory"
           }
         }
@@ -434,15 +434,15 @@
       },
       "versions": [
         {
-          "version": "0.5.0",
-          "publishTimestamp": 1795954130,
+          "version": "0.5.1",
+          "publishTimestamp": 1795962106,
           "engines": {
             "dsh": ">=0.2.1-rc.3 <0.2.3-0"
           },
           "source": {
             "type": "git",
             "url": "https://github.com/juziguai/Juzi-DSH-Plugins",
-            "commit": "a512dbc82b9ac873e5511abc2bee05f31519e156",
+            "commit": "39bd7e7687151ed248d79cbc86bae855dadacac2",
             "path": "plugins/dsh-breeze"
           }
         }
