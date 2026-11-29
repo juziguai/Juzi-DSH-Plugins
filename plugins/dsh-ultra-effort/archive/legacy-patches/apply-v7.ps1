@@ -1,8 +1,10 @@
+param([Parameter(Mandatory)][string]$LegacyPluginRoot)
+
 $ErrorActionPreference = "Stop"
-$f = "D:\Tools\AI\Juzi-Skill\Juzi-DeepSeek-Tools\dsh-ultra-effort\lib\client.js"
+$f = (Join-Path $LegacyPluginRoot 'lib\client.js')
 $t = [System.IO.File]::ReadAllText($f, [System.Text.Encoding]::UTF8)
-$css = [System.IO.File]::ReadAllText("D:\Tools\AI\Juzi-Skill\Juzi-DeepSeek-Tools\dsh-ultra-effort\build\v7.css.txt", [System.Text.Encoding]::UTF8).TrimEnd()
-$render = [System.IO.File]::ReadAllText("D:\Tools\AI\Juzi-Skill\Juzi-DeepSeek-Tools\dsh-ultra-effort\build\v7-render.js.txt", [System.Text.Encoding]::UTF8).TrimEnd()
+$css = [System.IO.File]::ReadAllText((Join-Path $LegacyPluginRoot 'build\v7.css.txt'), [System.Text.Encoding]::UTF8).TrimEnd()
+$render = [System.IO.File]::ReadAllText((Join-Path $LegacyPluginRoot 'build\v7-render.js.txt'), [System.Text.Encoding]::UTF8).TrimEnd()
 
 function Rep([string]$old, [string]$new, [string]$name) {
     $c = ([regex]::Matches($script:t, [regex]::Escape($old))).Count

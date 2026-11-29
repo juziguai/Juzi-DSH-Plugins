@@ -36,7 +36,7 @@ test('invalid Python settings fail before spawning', () => {
 test('Windows search MCP remains available while its package directory is replaced', {
   skip: process.platform !== 'win32', timeout: 30000,
 }, () => {
-  const python = process.env.PYTHON || (existsSync('C:/Python314/python.exe') ? 'C:/Python314/python.exe' : 'python');
+  const python = process.env.PYTHON || 'python';
   const config = createConfig({ python });
   const result = spawnSync(python, ['-c', String.raw`
 import json, os, pathlib, shutil, subprocess, sys, tempfile

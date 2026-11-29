@@ -105,13 +105,15 @@ Fork 自 [`@domitor-syh/dsh-ui-skin-switcher@0.2.5`](https://github.com/domitor-
 Ultra 依赖官方 `@deepseek-ai/schemastery@^3.18.5`（兼容 DSH 0.2.2-rc.3 的 `3.19.0`）。市场 / `file:` 安装由包管理器解析；使用源码 `link:` 时，先在本插件目录运行 `npm install --ignore-scripts --package-lock=false`，再交给 DSH 安装。
 
 ```powershell
-dsh plugin --profile web add "D:\Tools\AI\Juzi-Skill\Juzi-DSH-Plugins\plugins\dsh-ultra-effort"
+# 在本插件目录执行
+$pluginPath = (Resolve-Path '.').Path.Replace('\', '/')
+dsh plugin --profile web add "link:$pluginPath"
 ```
 
-桌面端 profile 走 `link:` 依赖：
+桌面端 profile 的 `link:` 依赖使用上一步得到的绝对路径，替换下例的 `<插件目录>`。
 
 ```json
-"@juzi/dsh-ultra-effort": "link:D:/Tools/AI/Juzi-Skill/Juzi-DSH-Plugins/plugins/dsh-ultra-effort"
+"@juzi/dsh-ultra-effort": "link:<插件目录>"
 ```
 
 并把 `@juzi/dsh-ultra-effort` 加进 `dsh.profile.bundles`，然后

@@ -1,5 +1,7 @@
+param([Parameter(Mandatory)][string]$LegacyPluginRoot)
+
 $ErrorActionPreference = "Stop"
-$f = "D:\Tools\AI\Juzi-Skill\Juzi-DeepSeek-Tools\dsh-ultra-effort\lib\client.js"
+$f = (Join-Path $LegacyPluginRoot 'lib\client.js')
 $t = [System.IO.File]::ReadAllText($f, [System.Text.Encoding]::UTF8)
 $sizeBefore = (Get-Item $f).Length
 

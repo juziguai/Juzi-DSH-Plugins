@@ -1,8 +1,10 @@
+param([Parameter(Mandatory)][string]$LegacyPluginRoot)
+
 $ErrorActionPreference = "Stop"
-$f = "D:\Tools\AI\Juzi-Skill\Juzi-DeepSeek-Tools\dsh-ultra-effort\lib\client.js"
+$f = (Join-Path $LegacyPluginRoot 'lib\client.js')
 $t = [System.IO.File]::ReadAllText($f, [System.Text.Encoding]::UTF8)
-$panel = [System.IO.File]::ReadAllText("D:\Tools\AI\Juzi-Skill\Juzi-DeepSeek-Tools\dsh-ultra-effort\build\v2-panel.js.txt", [System.Text.Encoding]::UTF8)
-$cssBlock = [System.IO.File]::ReadAllText("D:\Tools\AI\Juzi-Skill\Juzi-DeepSeek-Tools\dsh-ultra-effort\build\v2.css.txt", [System.Text.Encoding]::UTF8)
+$panel = [System.IO.File]::ReadAllText((Join-Path $LegacyPluginRoot 'build\v2-panel.js.txt'), [System.Text.Encoding]::UTF8)
+$cssBlock = [System.IO.File]::ReadAllText((Join-Path $LegacyPluginRoot 'build\v2.css.txt'), [System.Text.Encoding]::UTF8)
 $panel = $panel.Replace("React.Fragment", "react.Fragment").TrimEnd()
 
 function Rep([string]$old, [string]$new, [string]$name) {

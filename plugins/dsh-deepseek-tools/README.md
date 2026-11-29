@@ -15,7 +15,7 @@
 ## 安装
 
 ```powershell
-C:\Python314\python.exe -m pip install -r requirements.txt
+python -m pip install -r requirements.txt
 ```
 
 ### Windows更新
@@ -40,13 +40,15 @@ HTTP 错误仅返回状态码和固定说明，不返回上游响应体/响应�
 
 ## 注册到客户端
 
+从仓库根目录运行 `(Resolve-Path .\plugins\dsh-deepseek-tools\server.py).Path`，把示例中的 `<插件目录>/server.py` 替换成输出的完整路径。JSON 中可使用正斜杠。
+
 ### Claude Code（`~/.claude.json`）
 
 ```json
 "deepseek": {
   "type": "stdio",
-  "command": "C:\\Python314\\python.exe",
-  "args": ["D:/Tools/AI/Juzi-Skill/Juzi-DSH-Plugins/plugins/dsh-deepseek-tools/server.py"],
+  "command": "python",
+  "args": ["<插件目录>/server.py"],
   "env": {}
 }
 ```
@@ -64,9 +66,9 @@ HTTP 错误仅返回状态码和固定说明，不返回上游响应体/响应�
       config:
         serverName: deepseek
         transport: stdio
-        command: 'C:\Python314\python.exe'
+        command: 'python'
         args:
-          - 'D:\Tools\AI\Juzi-Skill\Juzi-DSH-Plugins\plugins\dsh-deepseek-tools\server.py'
+          - '<插件目录>/server.py'
         toolCallTimeoutMs: 120000
         failOnStartupError: false
 ```
@@ -81,6 +83,7 @@ HTTP 错误仅返回状态码和固定说明，不返回上游响应体/响应�
 | `DEEPSEEK_API_BASE` | `https://api.deepseek.com` | 可信 HTTPS 网关地址；设置后会向该网关发送专用 Key |
 | `DEEPSEEK_TOOLS_TIMEOUT` | `60` | 单次请求超时秒数；非数字会告警并回退 60（不再导致启动失败） |
 | `DEEPSEEK_TOOLS_RETRIES` | `1` | 追加重试次数（0~3），只对 408 / 425 / 429 / 5xx 与超时生效 |
+| `WB_PROXY_SETTINGS_PATH` | 未设置 | 如需从文件读取本机 wb-proxy 的密钥，显式设置 settings.json 的路径。此方式仅用于回环网关。 |
 | `DEEPSEEK_USAGE_PATH` | `<CLAUDE_CONFIG_DIR 或 ~/.claude>/deepseek-tools-usage.json` | 计数文件位置 |
 
 请求尝试与退避共用 80 秒预算，后续尝试的超时不会超过剩余预算；默认两次网络超时不会再各自等待完整 60 秒。该预算控制重试调度，不将 urllib 的 socket 超时解释为严格的全链路墙钟截止：持续慢速传输仍可能延长单次读取。响应体最多读取 8MiB 加一个探测字节，超限返回 `response_too_large`，不会先读完整响应再截断。
@@ -109,9 +112,9 @@ HTTP 错误仅返回状态码和固定说明，不返回上游响应体/响应�
 ## 测试
 
 ```powershell
-C:\Python314\python.exe test_usage.py     # 计数 / 8 进程并发 / 持久化 / 清理
-C:\Python314\python.exe smoke_test.py     # 真 MCP 客户端端到端（写临时计数，不污染真实数据）
-$env:SMOKE_REAL=1; C:\Python314\python.exe smoke_test.py   # 写真实计数，验收 HUD 全链路
+python test_usage.py     # 计数 / 8 进程并发 / 持久化 / 清理
+python smoke_test.py     # 真 MCP 客户端端到端（写临时计数，不污染真实数据）
+$env:SMOKE_REAL=1; python smoke_test.py   # 写真实计数，验收 HUD 全链路
 ```
 
 `smoke_test.py` 会真的联网调一次 Search 与 Fetch（各计一次费用，若已进入收费期）。

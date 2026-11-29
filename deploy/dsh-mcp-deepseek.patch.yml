@@ -1,11 +1,12 @@
+# 使用前将 <插件目录>/server.py 替换为本机安装目录下 server.py 的完整路径。
 - insert:
     - id: mcp-deepseek-tools
       name: '@deepseek-ai/dsh-mcp-client'
       config:
         serverName: deepseek
         transport: stdio
-        command: 'C:\Python314\python.exe'
+        command: 'python'
         args:
-          - 'D:\Tools\AI\Juzi-Skill\Juzi-DSH-Plugins\plugins\dsh-deepseek-tools\server.py'
+          - '<插件目录>/server.py'
         toolCallTimeoutMs: 120000
         failOnStartupError: false

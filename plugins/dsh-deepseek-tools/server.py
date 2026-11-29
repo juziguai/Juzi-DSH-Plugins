@@ -52,7 +52,6 @@ WB_MCP_URL = (
     os.environ.get("WB_PROXY_MCP_URL", "http://127.0.0.1:8788/mcp").strip()
     or "http://127.0.0.1:8788/mcp"
 )
-DEFAULT_WB_SETTINGS_PATH = r"D:\Tools\AI\wb-proxy-v1.6.10\wb-proxy\accounts\settings.json"
 LOOPBACK_HOSTS = frozenset({"127.0.0.1", "::1", "localhost"})
 
 
@@ -205,8 +204,9 @@ def _wb_api_key(is_loopback: bool = True) -> str:
     settings_path_raw = (
         os.environ.get("WB_PROXY_SETTINGS_PATH", "").strip()
         or _windows_env("WB_PROXY_SETTINGS_PATH")
-        or DEFAULT_WB_SETTINGS_PATH
     )
+    if not settings_path_raw:
+        return ""
     try:
         settings_path = Path(settings_path_raw)
         if not settings_path.is_file():

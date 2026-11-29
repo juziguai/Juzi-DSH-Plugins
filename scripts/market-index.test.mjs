@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, copyFileSync, real
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createMarketIndex, verifyPinnedIndex } from './market-index.mjs';
+import { createMarketIndex, validateIndex, verifyPinnedIndex } from './market-index.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const catalog = JSON.parse(readFileSync(new URL('../marketplace/catalog.json', import.meta.url), 'utf8'));
@@ -34,7 +34,7 @@ writeFileSync(join(cwd, 'marketplace/catalog.json'), JSON.stringify(catalog));
 git(['add', '.']); git(['-c', 'commit.gpgsign=false', 'commit', '--quiet', '-m', 'market fixture']);
 const build = options => createMarketIndex({ catalog, repository, cwd, ...options });
 
-test('market pins every package to a real commit and its own manifest', () => {
+test('market pins every package to a real commit and its own manifest', async () => {
   const index = build();
   assert.equal(index.plugins.length, catalog.plugins.length);
   for (const plugin of index.plugins) {
@@ -43,7 +43,11 @@ test('market pins every package to a real commit and its own manifest', () => {
     const pkg = JSON.parse(git(['show', `${version.source.commit}:${version.source.path}/package.json`]));
     assert.equal(plugin.name, pkg.name);
     assert.equal(version.version, pkg.version);
-    assert.deepEqual(version.engines, pkg.engines);
+    assert.deepEqual(version.engines, pkg.engines?.dsh ? { dsh: pkg.engines.dsh } : {});
+  }
+  if (process.env.DSH_MARKET_INDEX_MODULE) {
+    const targets = await validateIndex(index, process.env.DSH_MARKET_INDEX_MODULE);
+    assert.deepEqual(targets.map(target => target.name), index.plugins.map(plugin => plugin.name));
   }
 });
 

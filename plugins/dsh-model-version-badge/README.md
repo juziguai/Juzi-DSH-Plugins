@@ -49,7 +49,8 @@ https://api-docs.deepseek.com/zh-cn/quick_start/pricing
 powershell -NoProfile -ExecutionPolicy Bypass -File .\build\update-versions.ps1
 
 # 2. 装进 web profile
-dsh plugin --profile web add "link:D:/Tools/AI/Juzi-Skill/Juzi-DSH-Plugins/plugins/dsh-model-version-badge"
+$pluginPath = (Resolve-Path '.').Path.Replace('\', '/')
+dsh plugin --profile web add "link:$pluginPath"
 
 # 3. 与 Ultra 一起使用时，Ultra 需为 0.1.2 或更新版本
 ```
