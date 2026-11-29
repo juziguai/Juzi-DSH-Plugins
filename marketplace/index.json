@@ -403,6 +403,50 @@
           }
         }
       ]
+    },
+    {
+      "title": {
+        "en": "Breeze Voice Studio",
+        "zh": "大肥鱼-语音"
+      },
+      "description": {
+        "en": "BreezeBlue account and voice workbench: message playback, voice design, HTTP daily check-in, Chrome extension cookie sync and a local TTS bridge.",
+        "zh": "BreezeBlue 账户与语音工作台：对话点读与自动朗读、音色工坊、情绪预设、积分账单、HTTP 自动签到、Chrome 扩展 Cookie 同步与本地 TTS 桥接。"
+      },
+      "author": "Juzi",
+      "metadata": {
+        "category": "tools",
+        "keywords": [
+          "tts",
+          "voice",
+          "BreezeBlue",
+          "大肥鱼",
+          "语音",
+          "朗读",
+          "签到",
+          "cookie"
+        ]
+      },
+      "name": "@juzi/dsh-breeze",
+      "repository": {
+        "url": "https://github.com/juziguai/Juzi-DSH-Plugins",
+        "directory": "plugins/dsh-breeze"
+      },
+      "versions": [
+        {
+          "version": "0.5.0",
+          "publishTimestamp": 1795954130,
+          "engines": {
+            "dsh": ">=0.2.1-rc.3 <0.2.3-0"
+          },
+          "source": {
+            "type": "git",
+            "url": "https://github.com/juziguai/Juzi-DSH-Plugins",
+            "commit": "a512dbc82b9ac873e5511abc2bee05f31519e156",
+            "path": "plugins/dsh-breeze"
+          }
+        }
+      ]
     }
   ]
 }
