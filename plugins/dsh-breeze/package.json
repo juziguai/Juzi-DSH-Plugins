@@ -1,6 +1,6 @@
 {
   "name": "@juzi/dsh-breeze",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "private": true,
   "type": "module",
   "description": "BreezeBlue 账户与大肥鱼语音工作台：对话点读与自动朗读、音色工坊（一句话设计/样本克隆）、情绪预设、积分账单、HTTP 自动签到、Chrome 扩展 Cookie 同步与本地 TTS 桥接。",

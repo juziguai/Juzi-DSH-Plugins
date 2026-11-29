@@ -231,6 +231,7 @@ test('browser registers its own tab and header entries against the real SlotCore
     'sidebar.right.pane.tab': { kind: 'keyed', scope: 'session' },
     'sidebar.right.pane.tab.title': { kind: 'keyed', scope: 'session' },
     'conversation.session.header.utilities': { kind: 'list', scope: 'session' },
+    'plugins.bundle.config': { kind: 'keyed', scope: 'root' },
   } }, () => null);
   let plugin, definition;
   vm.runInNewContext(readFileSync(new URL('../plugins/dsh-changes/lib/client.js', import.meta.url), 'utf8'), {
@@ -242,6 +243,7 @@ test('browser registers its own tab and header entries against the real SlotCore
   assert.equal(core.entries('sidebar.right.pane.tab')[0].options.key, '@juzi/dsh-changes');
   assert.equal(core.entries('sidebar.right.pane.tab.title')[0].options.key, '@juzi/dsh-changes');
   assert.equal(core.entries('conversation.session.header.utilities')[0].options.id, '@juzi/dsh-changes');
+  assert.equal(core.entries('plugins.bundle.config')[0].options.key, '@juzi/dsh-changes');
   assert.equal(core.specDynamic('juzi.ultra.model.label'), undefined);
   assert.equal(definition, undefined);
 });

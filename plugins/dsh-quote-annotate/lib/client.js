@@ -374,10 +374,47 @@ const QUOTE_CSS = `
 .jq-sent-item{display:block}.jq-sent-item+.jq-sent-item{margin-top:12px;padding-top:12px;border-top:.5px solid var(--dsw-alias-border-l1,#0000000a)}
 .jq-sent-original{display:block;max-height:160px;overflow:auto;margin-top:6px;border-left:2px solid var(--dsw-alias-border-l3,#00000026);padding-left:10px;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--dsw-alias-label-secondary,#61666b)}
 .jq-sent-note{display:block;margin-top:8px;padding-top:8px;border-top:.5px solid var(--dsw-alias-border-l1,#0000000a);white-space:pre-wrap;overflow-wrap:anywhere}
+.jq-bar{display:inline-flex;align-items:center;padding:2px;border-radius:999px;corner-shape:round;background:var(--dsw-alias-button-floating-fill,var(--dsw-alias-bg-layer-2,#fff));--dsw-elevation-stroke-color:var(--dsw-alias-border-l3,#00000026);box-shadow:var(--dsw-elevation-panel,0 3px 12px #0000000d);color:var(--dsw-alias-label-primary,#0f1115);font:var(--dsw-font-xs-13,13px/20px sans-serif)}
+.jq-bar-action{appearance:none;display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border:0;border-radius:999px;corner-shape:round;background:transparent;color:inherit;font:inherit;white-space:nowrap;cursor:pointer}
+.jq-bar-action:focus-visible{background:var(--dsw-alias-button-floating-hover,var(--dsw-alias-interactive-bg-hover,#2631480f));outline:2px solid var(--dsw-alias-state-business-primary,#4176e6);outline-offset:-2px}
+.jq-bar-icon{width:14px;height:14px}
+.jq-bar-sep{width:1px;height:14px;flex:none;background:var(--dsw-alias-border-l2,#0000001a)}
+.jq-config{display:flex;flex-direction:column;gap:10px;padding:12px 14px;border:.5px solid var(--dsw-alias-border-l2,#0000001a);border-radius:var(--dsw-radius-md,12px);background:var(--dsw-alias-bg-layer-1,#fff);color:var(--dsw-alias-label-primary,#0f1115);font:var(--dsw-font-xs-13,13px/20px sans-serif)}
+.jq-config-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.jq-config-title{font-weight:600;color:var(--dsw-alias-label-primary,#0f1115)}
+.jq-config-status{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font:var(--dsw-font-xxs-12,12px/18px sans-serif);background:var(--dsw-alias-interactive-bg-hover,#2631480f);color:var(--dsw-alias-label-secondary,#61666b)}
+.jq-config-status[data-jq-fused]{background:color-mix(in srgb,var(--dsw-alias-state-business-primary,#4176e6) 14%,transparent);color:var(--dsw-alias-state-business-primary,#4176e6)}
+.jq-config-desc{margin:0;font:var(--dsw-font-xxs-12,12px/18px sans-serif);color:var(--dsw-alias-label-secondary,#61666b)}
+.jq-config-modes{display:inline-flex;flex-wrap:wrap;gap:6px}
+.jq-config-mode{appearance:none;padding:5px 10px;border:.5px solid var(--dsw-alias-border-l2,#0000001a);border-radius:var(--dsw-radius-sm,8px);background:transparent;color:var(--dsw-alias-label-secondary,#61666b);font:var(--dsw-font-xxs-12,12px/18px sans-serif);cursor:pointer}
+.jq-config-mode:hover{background:var(--dsw-alias-interactive-bg-hover,#2631480f);color:var(--dsw-alias-label-primary,#0f1115)}
+.jq-config-mode[aria-checked="true"]{border-color:var(--dsw-alias-state-business-primary,#4176e6);background:color-mix(in srgb,var(--dsw-alias-state-business-primary,#4176e6) 12%,transparent);color:var(--dsw-alias-label-primary,#0f1115);font-weight:500}
+.jq-config-mode:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#4176e6);outline-offset:2px}
+@media(hover:hover){.jq-bar-action:hover{background:var(--dsw-alias-button-floating-hover,var(--dsw-alias-interactive-bg-hover,#2631480f))}}
 @media(prefers-reduced-motion:reduce){.jq-surface,.jq-bubble:after{animation:none;transition:none;transform:none}}
 @media(hover:none){.jq-row>.jq-actions{opacity:1}}
 `;
 
+const BUNDLE_KEY = '@juzi/dsh-quote-annotate';
+const PREFS_STORAGE_ID = 'juzi.quote-annotate.prefs.v1';
+const TOOLBAR_MODES = ['unified', 'annotate-only', 'legacy'];
+function readQuotePrefs(storage) {
+  try {
+    const parsed = JSON.parse(storage?.getItem(PREFS_STORAGE_ID) ?? 'null');
+    return { toolbarMode: TOOLBAR_MODES.includes(parsed?.toolbarMode) ? parsed.toolbarMode : 'unified' };
+  } catch {
+    return { toolbarMode: 'unified' };
+  }
+}
+function writeQuotePrefs(storage, prefs, warn) {
+  try { storage?.setItem(PREFS_STORAGE_ID, JSON.stringify(prefs)); } catch { warn('prefs-storage'); }
+}
+function buildFallbackHit(text, view, sessionId) {
+  const surface = view?.querySelector?.(DOM_ANCHORS.nativeQuoteSurface);
+  const r = surface?.getBoundingClientRect?.() ?? { left: 80, top: 120, right: 200, bottom: 140, width: 120, height: 20 };
+  const rect = { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width || 120, height: r.height || 20 };
+  return { text: String(text), metadata: { source: 'unknown' }, rects: [rect], bounds: { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight }, sessionId };
+}
 const inject = ['slots','locale','conversation','inputTriggers','sessions'];
 function apply(ctx) {
   const R=require('react'),h=R.createElement;
@@ -385,15 +422,21 @@ function apply(ctx) {
   const zh={add:'添加到对话',comment:'添加评论',optional:'评论（可选）',placeholder:'添加评论（可选），Enter 添加，Shift+Enter 换行',hint:'Enter 添加 · Esc 取消',confirm:'添加',cancel:'取消',preview:'引用预览',edit:'编辑评论',remove:'删除',clear:'全部清除',confirmClear:'确认清除',expand:'展开',collapse:'折叠',quotes:'条引用',total:'合计',chars:'字',truncated:'已截断',original:'原文',save:'保存',added:'已添加引用',deleted:'已删除引用',unavailable:'当前会话暂不能编辑草稿',limit:'最多 20 条引用',quota:'引用草稿未能保存，刷新后会丢失',corrupt:'引用草稿损坏，已安全忽略',locate:'无法定位该引用',invalid:'引用数据已失效，请删除这条引用',prefix:'引用需位于草稿开头，请在引用后填写要求',user:'我',assistant:'助手',reasoning:'推理',tool:'工具',mixed:'多条消息',unknown:'引用'};
   const en={add:'Add to conversation',comment:'Add a comment',optional:'Comment (optional)',placeholder:'Comment (optional), Enter to add, Shift+Enter for a new line',hint:'Enter to add · Esc to cancel',confirm:'Add',cancel:'Cancel',preview:'Quote preview',edit:'Edit comment',remove:'Delete',clear:'Clear all',confirmClear:'Confirm clear',expand:'Expand',collapse:'Collapse',quotes:'quotes',total:'Total',chars:'characters',truncated:'Truncated',original:'Original',save:'Save',added:'Quote added',deleted:'Quote removed',unavailable:'This conversation cannot edit a draft right now',limit:'Up to 20 quotes',quota:'Quote draft could not be saved; a reload will lose it',corrupt:'Invalid quote draft safely ignored',locate:'Unable to locate this quote',invalid:'Quote data is missing; delete this invalid quote',prefix:'Keep quotes at the start and enter your request after them',user:'Me',assistant:'Assistant',reasoning:'Reasoning',tool:'Tool',mixed:'Multiple messages',unknown:'Quote'};
   zh.removeNumber='删除引用 {n}';zh.editNumber='编辑引用 {n} 的评论';en.removeNumber='Delete quote {n}';en.editNumber='Edit comment for quote {n}';
-  Object.assign(zh,{sent:'引用已随消息发送',commentLimit:'评论最多 1000 字',placeholder:'添加评论（可选）',sentQuotes:'引用 {n} 条',expandSent:'展开引用 {n} 条',collapseSent:'折叠引用 {n} 条'});Object.assign(en,{sent:'Quotes sent with the message',commentLimit:'Comments are limited to 1000 characters',placeholder:'Add a comment (optional)',sentQuotes:'{n} quotes',expandSent:'Expand {n} quotes',collapseSent:'Collapse {n} quotes'});
+  Object.assign(zh,{sent:'引用已随消息发送',commentLimit:'评论最多 1000 字',placeholder:'添加评论（可选）',sentQuotes:'引用 {n} 条',expandSent:'展开引用 {n} 条',collapseSent:'折叠引用 {n} 条',nativeQuote:'引用',annotateQuote:'批注引用',toolbarTitle:'选区工具条',modeFused:'已融入官方选区工具条',modeLegacy:'兼容浮条模式',optUnified:'融合双按钮',optAnnotateOnly:'仅批注引用',optLegacy:'兼容浮条',descUnified:'选中文本时在官方胶囊内提供「引用」与「批注引用」，不再弹出重复浮条。',descAnnotateOnly:'选中文本时在官方胶囊内仅显示「批注引用」，点击直接打开批注框。',descLegacy:'官方选区条保持纯「引用」，批注入口使用独立浮条并自动避让官方条。',descUnsupported:'当前宿主未启用官方选区插槽，已自动使用兼容浮条模式。'});
+  Object.assign(en,{sent:'Quotes sent with the message',commentLimit:'Comments are limited to 1000 characters',placeholder:'Add a comment (optional)',sentQuotes:'{n} quotes',expandSent:'Expand {n} quotes',collapseSent:'Collapse {n} quotes',nativeQuote:'Quote',annotateQuote:'Annotate',toolbarTitle:'Selection toolbar',modeFused:'Integrated with native toolbar',modeLegacy:'Standalone bubble mode',optUnified:'Unified bar',optAnnotateOnly:'Annotate only',optLegacy:'Standalone bubble',descUnified:'Shows both Quote and Annotate inside the native selection capsule without a duplicate floating bubble.',descAnnotateOnly:'Shows only Annotate inside the native selection capsule and opens the comment box directly.',descLegacy:'Keeps the native toolbar as Quote-only and uses the standalone floating bubble for annotations.',descUnsupported:'Native text-interaction slot is not active on this host; automatically using standalone bubble mode.'});
   const t=ctx.locale.bind(NS);
   ctx.effect(()=>ctx.locale.register(NS,{zh,en}));
   const warned=new Set();const warn=code=>{if(!warned.has(code)){warned.add(code);ctx.logger.warn(`quote-annotate: ${code}`);}};
-  const listeners=new Set(),controls=new Map(),batches=new WeakMap();let active,disposed=false,selectionTimer,dismissedRange;
+  const listeners=new Set(),controls=new Map(),batches=new WeakMap();let active,disposed=false,selectionTimer,dismissedRange,nativeTextInteraction=false;
   let ui={bubble:null,comment:null,preview:null,live:'',notice:'',highlight:null};
   const emit=patch=>{if(disposed)return;ui={...ui,...patch};for(const f of listeners)f();};
   const subscribe=f=>{listeners.add(f);return()=>listeners.delete(f);};
   const storage=(()=>{try{return window.localStorage;}catch{return undefined;}})();
+  let prefs=readQuotePrefs(storage);
+  const hasQuoteInteraction=()=>{const reg=ctx.get?.('uiConversation')?.interactions;return !reg?.getSnapshot||reg.getSnapshot().includes('quote');};
+  const isNativeFusionSupported=()=>nativeTextInteraction&&hasQuoteInteraction();
+  const isNativeFusionActive=()=>isNativeFusionSupported()&&prefs.toolbarMode!=='legacy';
+  const updatePrefs=patch=>{const next={...prefs,...patch};if(!TOOLBAR_MODES.includes(next.toolbarMode))next.toolbarMode='unified';prefs=next;writeQuotePrefs(storage,prefs,warn);emit(isNativeFusionActive()?{bubble:null}:{});};
   const store=createQuoteStore({storage,events:window,warn:code=>{warn(code);emit({notice:t(code==='quota'||code==='storage'?'quota':'corrupt')});}});
   const refOf=q=>`jq:${q.id}`;
   const itemFor=(c,ref)=>store.items(c.id).find(q=>refOf(q)===ref);
@@ -495,6 +538,7 @@ function apply(ctx) {
     if(disposed)return;
     if(menusOpen()){emit({hidden:true,bubble:null,preview:null});return;}
     if(ui.hidden)emit({hidden:false});
+    if(isNativeFusionActive()){if(ui.bubble)emit({bubble:null});return;}
     if(ui.comment||ui.preview||!active)return;
     if(document.getSelection()?.toString().trim()&&!active.view.querySelector(DOM_ANCHORS.chat)){warn('selection anchors unavailable');emit({bubble:null});return;}
     try{const hit=extractSelection(document.getSelection(),active.id);if(!hit){dismissedRange=null;emit({bubble:null});return;}if(dismissedRange&&hit.range.compareBoundaryPoints(0,dismissedRange)===0&&hit.range.compareBoundaryPoints(2,dismissedRange)===0){emit({bubble:null});return;}dismissedRange=null;if(!canEdit(active)){emit({bubble:null});return;}
@@ -505,7 +549,13 @@ function apply(ctx) {
   const onSelection=()=>schedule(150),onPointerUp=()=>schedule(80),onKeyUp=()=>schedule(150);
   const onScroll=()=>{if(ui.comment)return;if(ui.preview)emit({preview:null});schedule(50);};
   const onDown=e=>{if(e.target.closest?.('.jq-root,[data-jq]'))return;dismissedRange=null;if(ui.comment?.value)return;emit({bubble:null,comment:null,preview:null});};
-  const onKey=e=>{if(e.key==='Escape'&&(!e.target.closest?.('.jq-root')||e.target.closest?.('.jq-bubble'))){dismissedRange=ui.bubble?.range;stopLayers();}if(e.key==='Q'&&e.ctrlKey&&e.shiftKey&&ui.bubble)emit({comment:{...ui.bubble,value:'',edit:false},bubble:null});};
+  const onKey=e=>{
+    if(e.key==='Escape'&&(!e.target.closest?.('.jq-root')||e.target.closest?.('.jq-bubble'))){dismissedRange=ui.bubble?.range;stopLayers();}
+    if(e.key==='Q'&&e.ctrlKey&&e.shiftKey){
+      if(ui.bubble){emit({comment:{...ui.bubble,value:'',edit:false},bubble:null});return;}
+      if(active&&canEdit(active)){try{const hit=extractSelection(document.getSelection(),active.id);if(hit)emit({comment:{...hit,value:'',edit:false},bubble:null,preview:null});}catch{}}
+    }
+  };
   const onOver=e=>{const hit=locateChip(e.target);if(hit&&hit.ref)hover.enter(hit);else if(menusOpen())stopLayers();};
   const onOut=e=>{if(locateChip(e.target)&&!e.relatedTarget?.closest?.('.jq-card'))hover.leave();};
   const onFocus=e=>{const hit=locateChip(e.target);if(hit?.ref)openPreview(hit.c,hit.ref,hit.el);};
@@ -580,12 +630,66 @@ function apply(ctx) {
       h('div',{className:'jq-dock-list','data-jq-expanded':expanded||undefined},(expanded?items:items.slice(0,3)).map((q,i)=>h('div',{key:q.id,className:'jq-row','data-jq-active':ui.highlight===refOf(q)||undefined,onPointerEnter:()=>emit({highlight:refOf(q)}),onPointerLeave:()=>emit({highlight:null})},h(Icon),
         h('button',{type:'button',className:'jq-button jq-summary','aria-label':`${t('preview')} ${i+1}`,'aria-haspopup':'dialog','aria-expanded':ui.preview?.ref===refOf(q),'aria-controls':ui.preview?.ref===refOf(q)?`jq-preview-${safeId(refOf(q))}`:undefined,onClick:e=>openPreview(c,refOf(q),undefined,e.detail===0)},h('span',{className:'jq-ellipsis'},`${i+1}. ${q.text.replace(/\s+/g,' ')}`)),q.comment&&h(R.Fragment,null,h('span',{className:'jq-separator','aria-hidden':true},'·'),h('span',{className:'jq-row-comment'},q.comment)),q.truncated&&h('span',{className:'jq-badge'},t('truncated')),h('div',{className:'jq-actions'},button(t('editNumber',{n:i+1}),e=>editItem(c,q,e.currentTarget.getBoundingClientRect()),'edit'),button(t('removeNumber',{n:i+1}),()=>removeItem(c,q),'delete'))))),ui.notice&&h('div',{className:'jq-alert',role:'status'},ui.notice)));
   }
+  const runNativeQuote=props=>{
+    const text=props.readText?.();
+    if(text==null||!String(text).trim()){props.dismiss?.();return;}
+    if(typeof props.inputActions?.insertQuote==='function'){
+      if(!props.inputActions.insertQuote(text))return;
+      props.clearSelection?.();props.dismiss?.();return;
+    }
+    const c=controls.get(props.sessionId);
+    if(!c||!canEdit(c)){emit({notice:t('unavailable')});props.dismiss?.();return;}
+    let hit=null;try{hit=extractSelection(document.getSelection(),c.id);}catch{hit=null;}
+    try{
+      const q=createQuote(hit?.text??text,hit?.metadata??{source:'unknown'},'');
+      c.repair=true;store.add(c.id,q);reconcile(c);emit({live:`${t('added')} ${store.items(c.id).length}`});
+      props.clearSelection?.();props.dismiss?.();c.input.focus();
+    }catch(e){emit({notice:e instanceof RangeError?t('limit'):t('unavailable')});props.dismiss?.();}
+  };
+  const runAnnotateQuote=props=>{
+    const c=controls.get(props.sessionId);
+    if(!c||!canEdit(c)){emit({notice:t('unavailable')});props.dismiss?.();return;}
+    active=c;
+    let hit=null;try{hit=extractSelection(document.getSelection(),c.id);}catch{hit=null;}
+    if(!hit){
+      const text=props.readText?.();
+      if(text==null||!String(text).trim()){props.dismiss?.();return;}
+      hit=buildFallbackHit(text,c.view,c.id);
+    }
+    props.dismiss?.();
+    emit({bubble:null,preview:null,comment:{...hit,value:'',edit:false}});
+  };
+  function TextInteractionBar(props){
+    R.useSyncExternalStore(subscribe,()=>ui);
+    const enabled=typeof props.useSession==='function'?props.useSession(s=>!s.removed&&(s.subagent===null||s.subagent.address.mode==='continuable')):true;
+    R.useEffect(()=>{if(!enabled)props.dismiss?.();},[enabled,props.dismiss]);
+    if(!enabled)return null;
+    const mode=prefs.toolbarMode,showNative=mode!=='annotate-only',showAnnotate=mode!=='legacy';
+    const keepSelection=e=>{e.preventDefault();};
+    return h('div',{className:'jq-bar',role:'toolbar','aria-label':t('toolbarTitle'),'data-jq':'text-interaction','data-jq-mode':mode,'data-window-drag-exclude':'',onPointerDown:keepSelection},
+      showNative&&h('button',{type:'button',className:'jq-bar-action','data-jq-action':'native-quote','aria-label':t('nativeQuote'),onPointerDown:keepSelection,onClick:()=>runNativeQuote(props)},t('nativeQuote')),
+      showNative&&showAnnotate&&h('span',{className:'jq-bar-sep','aria-hidden':true}),
+      showAnnotate&&h('button',{type:'button',className:'jq-bar-action','data-jq-action':'annotate-quote','aria-label':t('annotateQuote'),onPointerDown:keepSelection,onClick:()=>runAnnotateQuote(props)},h('svg',{className:'jq-icon jq-bar-icon',viewBox:'0 0 16 16','aria-hidden':true},h('path',{d:'M4 4h8a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H7l-4 2v-3a2 2 0 0 1-1-2V6a2 2 0 0 1 2-2m2 3v2m4-2v2'})),t('annotateQuote')));
+  }
+  function BundleConfig(){
+    R.useSyncExternalStore(subscribe,()=>ui);
+    const supported=isNativeFusionSupported(),fused=isNativeFusionActive();
+    const descKey=!supported?'descUnsupported':prefs.toolbarMode==='annotate-only'?'descAnnotateOnly':prefs.toolbarMode==='legacy'?'descLegacy':'descUnified';
+    const options=[['unified','optUnified'],['annotate-only','optAnnotateOnly'],['legacy','optLegacy']];
+    return h('div',{className:'jq-config','data-jq':'bundle-config'},
+      h('div',{className:'jq-config-head'},h('span',{className:'jq-config-title'},t('toolbarTitle')),h('span',{className:'jq-config-status','data-jq-fused':fused||undefined},t(fused?'modeFused':'modeLegacy'))),
+      h('p',{className:'jq-config-desc'},t(descKey)),
+      h('div',{className:'jq-config-modes',role:'radiogroup','aria-label':t('toolbarTitle')},options.map(([mode,labelKey])=>
+        h('button',{key:mode,type:'button',role:'radio',className:'jq-config-mode','aria-checked':prefs.toolbarMode===mode,'data-jq-mode':mode,onClick:()=>updatePrefs({toolbarMode:mode})},t(labelKey)))));
+  }
   function SentQuotes({node}){const [expanded,setExpanded]=R.useState(false),id=R.useId(),items=node.data.quotes;
     return h('span',{className:'jq-sent','data-jq':'sent-quotes','data-jq-expanded':expanded||undefined},h('button',{type:'button',className:'jq-button jq-sent-toggle','aria-expanded':expanded,'aria-controls':expanded?id:undefined,'aria-label':t(expanded?'collapseSent':'expandSent',{n:items.length}),onClick:()=>setExpanded(!expanded)},h(Icon),t('sentQuotes',{n:items.length}),h('span',{className:'jq-sent-chevron','aria-hidden':true},expanded?'⌃':'⌄')),
       expanded&&h('span',{id,className:'jq-sent-body'},items.map((q,i)=>h('span',{key:i,className:'jq-sent-item'},h('span',{className:'jq-meta'},`${i+1} · ${t(q.source)}${q.truncated?` · ${t('truncated')}`:''}`),h('span',{className:`jq-sent-original ${q.kind==='code'?'jq-code':''}`},q.text),q.comment&&h('span',{className:'jq-sent-note'},q.comment)))));
   }
   ctx.effect(()=>{try{const registry=ctx.get('uiConversation')?.userText;if(!registry?.register)throw new Error('User text registry unavailable');return registry.register({id:QUOTE_SOURCE,order:-100,match:(text,from)=>{if(from!==0)return;const parsed=parseSentQuotes(text);if(parsed)return {id:QUOTE_SOURCE,start:0,end:parsed.end,data:{quotes:parsed.quotes}};if(text.startsWith('<juzi-quotes version="1"'))warn('sent quote format not recognized');}});}catch{warn('sent quote renderer unavailable');}});
   ctx.slots.inject('conversation.user.text.node',()=>ctx.slots.register({name:'conversation.user.text.node',key:QUOTE_SOURCE,priority:150},SentQuotes));
+  ctx.slots.inject('conversation.chat.text-interaction',()=>{const off=ctx.slots.register({name:'conversation.chat.text-interaction',key:'quote',priority:-1},TextInteractionBar);nativeTextInteraction=true;emit({bubble:null});return()=>{nativeTextInteraction=false;off?.();emit({});};});
+  ctx.slots.inject('plugins.bundle.config',()=>ctx.slots.register({name:'plugins.bundle.config',key:BUNDLE_KEY},BundleConfig));
   ctx.effect(()=>ctx.locale.subscribe(()=>emit({})));
   ctx.effect(()=>{const style=document.createElement('style');style.dataset.jq='styles';style.textContent=QUOTE_CSS;document.head.append(style);return()=>style.remove();});
   ctx.effect(()=>ctx.inputTriggers.registerSource({trigger:'@',name:QUOTE_SOURCE,showGroupTitle:false,candidates:async()=>[],onPick:()=>undefined,codec:{clipboardText:ref=>`⟦${ref.slice(3)}⟧`,serialize},openReference:(session,reference)=>{const c=controls.get(session.sessionId);if(!c)return false;openPreview(c,reference.ref);return true;}}));
@@ -594,9 +698,12 @@ function apply(ctx) {
   ctx.slots.inject('conversation.chat.assistant-actions',()=>ctx.slots.register({name:'conversation.chat.assistant-actions',id:'juzi-quote-anchor',order:100},p=>h('span',{'data-jq':'anchor','data-jq-message':p.messageId,hidden:true})));
   ctx.effect(()=>{
     for(const [name,fn] of eventBindings)document.addEventListener(name,fn,{passive:true,capture:true});window.addEventListener('resize',onScroll,{passive:true});
+    const onPrefStorage=e=>{if(e.key!==PREFS_STORAGE_ID)return;prefs=readQuotePrefs(storage);emit(isNativeFusionActive()?{bubble:null}:{});};
+    window.addEventListener('storage',onPrefStorage);
+    const offInteractions=ctx.get?.('uiConversation')?.interactions?.subscribe?.(()=>emit(isNativeFusionActive()?{bubble:null}:{}));
     const offStore=store.subscribe(id=>{const c=controls.get(id);if(c){c.repair=true;reconcile(c);}});
     const clean=()=>{const list=ctx.sessions.list.getSnapshot();if(list.phase==='ready'){const ids=new Set(list.ids);store.cleanup(ids);for(const c of controls.values())if(!ids.has(c.id))release(c);}};clean();const offList=ctx.sessions.list.subscribe(clean);
-    return()=>{disposed=true;clearTimeout(selectionTimer);hover.dispose();offStore();offList();for(const c of controls.values()){for(const o of sourceRefs(c.input.state.getSnapshot()).toReversed())removeChip(c,o.ref);release(c);}for(const [name,fn] of eventBindings)document.removeEventListener(name,fn,true);window.removeEventListener('resize',onScroll);store.dispose();controls.clear();listeners.clear();};
+    return()=>{disposed=true;clearTimeout(selectionTimer);hover.dispose();offInteractions?.();offStore();offList();for(const c of controls.values()){for(const o of sourceRefs(c.input.state.getSnapshot()).toReversed())removeChip(c,o.ref);release(c);}for(const [name,fn] of eventBindings)document.removeEventListener(name,fn,true);window.removeEventListener('resize',onScroll);window.removeEventListener('storage',onPrefStorage);store.dispose();controls.clear();listeners.clear();};
   });
 }
 

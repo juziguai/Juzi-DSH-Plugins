@@ -1,6 +1,6 @@
 {
   "name": "@juzi/dsh-memory",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "type": "module",
   "description": "通过官方 MCP 接入 LocalMemory 的项目记忆与证据管理。",

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+import vm from 'node:vm';
 import { MemoryHost, configOf } from '../plugins/dsh-memory/lib/index.js';
 import { validateSettings, scopeFor, captureBatches, sign, SOURCE } from '../plugins/dsh-memory/lib/protocol.js';
 
@@ -261,3 +262,373 @@ test('turn capture reports disabled after completion and rejects a concurrent re
   assert.equal((await capture).status,'committed');
   assert.equal(f.calls.length,1);
 }));
+
+function createClientHarness({ fetchImpl, supportedSlots = null } = {}) {
+  let cursor = 0, currentInstance = null;
+  const instances = new Map();
+  const React = {
+    Fragment: Symbol.for('react.fragment'),
+    createElement(type, props, ...children) {
+      return {
+        type,
+        props: { ...(props ?? {}), children: children.flat(Infinity).filter(child => child !== null && child !== undefined && child !== false) },
+      };
+    },
+    useState(initial) {
+      const inst = currentInstance, idx = cursor++;
+      if (!(idx in inst.states)) inst.states[idx] = typeof initial === 'function' ? initial() : initial;
+      const set = next => { inst.states[idx] = typeof next === 'function' ? next(inst.states[idx]) : next; };
+      return [inst.states[idx], set];
+    },
+    useRef(initial) {
+      const inst = currentInstance, idx = cursor++;
+      if (!(idx in inst.refs)) inst.refs[idx] = { current: initial };
+      return inst.refs[idx];
+    },
+    useEffect(fn, deps) {
+      const inst = currentInstance, idx = cursor++;
+      const prev = inst.effects[idx];
+      const changed = !prev || !deps || deps.some((dep, i) => !Object.is(dep, prev.deps[i]));
+      if (changed) inst.pendingEffects.push({ idx, fn, deps });
+    },
+    useSyncExternalStore(subscribe, getSnapshot) {
+      const inst = currentInstance, idx = cursor++;
+      if (!inst.stores[idx]) {
+        inst.stores[idx] = { unsub: subscribe(() => { inst.dirty = true; }) };
+      }
+      return getSnapshot();
+    },
+  };
+  let plugin;
+  const registered = new Map(), injectedSlots = [], openedTabs = [], selectedPanels = [], disposers = [], events = new Map();
+  const requests = [];
+  const fetch = async (url, options = {}) => {
+    const parsed = new URL(url, 'http://fixture.invalid/');
+    const action = parsed.pathname.split('.').at(-1);
+    const params = options.method === 'POST'
+      ? JSON.parse(options.body || '{}')
+      : Object.fromEntries(parsed.searchParams.entries());
+    requests.push({ action, method: options.method ?? 'GET', params });
+    const result = fetchImpl ? await fetchImpl({ action, method: options.method ?? 'GET', params, signal: options.signal }) : { ok: true };
+    return { ok: result?.httpOk !== false, json: async () => result };
+  };
+  vm.runInNewContext(readFileSync(new URL('../plugins/dsh-memory/lib/client.js', import.meta.url), 'utf8'), {
+    window: { __ModuleLoader__: { load: ({ factory }) => { plugin = factory(id => { assert.equal(id, 'react'); return React; }); } } },
+    document: { createElement: () => ({ textContent: '', remove() {} }), head: { appendChild() {} } },
+    fetch, AbortController, AbortSignal, URLSearchParams, crypto: globalThis.crypto,
+    setTimeout, clearTimeout, setInterval, clearInterval,
+  });
+  plugin.apply({
+    effect(fn) { const dispose = fn(); if (typeof dispose === 'function') disposers.push(dispose); },
+    on(name, fn) { if (!events.has(name)) events.set(name, []); events.get(name).push(fn); },
+    layout: { selectPanel: id => selectedPanels.push(id) },
+    sidebarRight: { openTab: kind => openedTabs.push(kind) },
+    sidebarRightTabs: { register: () => () => {} },
+    slots: {
+      inject(name, fn) {
+        injectedSlots.push(name);
+        if (!supportedSlots || supportedSlots.has(name)) fn();
+      },
+      register(spec, component) {
+        registered.set(spec.name, { spec, component });
+        return () => registered.delete(spec.name);
+      },
+    },
+  });
+  function render(Component, props = {}, key = 'root') {
+    let inst = instances.get(key);
+    if (!inst) { inst = { states: [], refs: [], effects: [], pendingEffects: [], stores: [], dirty: false }; instances.set(key, inst); }
+    const expand = (node, prefix) => {
+      if (!node || typeof node !== 'object') return node;
+      if (Array.isArray(node)) return node.map((child, i) => expand(child, `${prefix}.${i}`));
+      if (node.type === React.Fragment) return expand(node.props?.children ?? [], `${prefix}:frag`);
+      if (typeof node.type === 'function') {
+        const subKey = `${prefix}:${node.type.name || 'anon'}:${node.props?.key ?? ''}`;
+        let subInst = instances.get(subKey);
+        if (!subInst) { subInst = { states: [], refs: [], effects: [], pendingEffects: [], stores: [], dirty: false }; instances.set(subKey, subInst); }
+        const prevInst = currentInstance, prevCursor = cursor;
+        currentInstance = subInst; cursor = 0;
+        const out = node.type(node.props);
+        currentInstance = prevInst; cursor = prevCursor;
+        return expand(out, subKey);
+      }
+      if (node.props?.children) return { ...node, props: { ...node.props, children: expand(node.props.children, `${prefix}:c`) } };
+      return node;
+    };
+    const prevInst = currentInstance, prevCursor = cursor;
+    currentInstance = inst; cursor = 0;
+    const tree = Component(props);
+    currentInstance = prevInst; cursor = prevCursor;
+    const expanded = expand(tree, key);
+    for (const item of instances.values()) {
+      const pending = item.pendingEffects.splice(0);
+      for (const eff of pending) {
+        item.effects[eff.idx]?.cleanup?.();
+        const cleanup = eff.fn();
+        item.effects[eff.idx] = { deps: eff.deps, cleanup: typeof cleanup === 'function' ? cleanup : null };
+      }
+    }
+    return expanded;
+  }
+  function unmount(key) {
+    for (const [instKey, inst] of [...instances.entries()]) {
+      if (instKey === key || instKey.startsWith(key + ':')) {
+        for (const eff of inst.effects) eff?.cleanup?.();
+        for (const store of inst.stores) store?.unsub?.();
+        instances.delete(instKey);
+      }
+    }
+  }
+  function dispose() {
+    for (const key of [...instances.keys()]) unmount(key);
+    for (const fn of disposers.splice(0)) fn();
+  }
+  const resetConnection = () => events.get('connection/reset')?.forEach(fn => fn());
+  return { registered, injectedSlots, openedTabs, selectedPanels, requests, render, unmount, dispose, resetConnection };
+}
+
+function collectNodes(node, predicate, out = []) {
+  if (!node) return out;
+  if (Array.isArray(node)) { for (const item of node) collectNodes(item, predicate, out); return out; }
+  if (typeof node === 'object') {
+    if (predicate(node)) out.push(node);
+    if (node.props?.children) collectNodes(node.props.children, predicate, out);
+  }
+  return out;
+}
+
+function textOf(node) {
+  if (node == null || typeof node === 'boolean') return '';
+  if (typeof node === 'string' || typeof node === 'number') return String(node);
+  if (Array.isArray(node)) return node.map(textOf).join('');
+  if (typeof node === 'object' && node.props?.children) return textOf(node.props.children);
+  return '';
+}
+
+const flushAsync = () => new Promise(resolve => setTimeout(resolve, 10));
+
+test('client registers turnTail, plugins.bundle.config, and sidebar.panellist icon honoring { size, active }', async () => {
+  const h = createClientHarness({
+    fetchImpl: ({ action }) => {
+      if (action === 'status') {
+        return {
+          ok: true, configured: true, connection_error: 'memory_connection_failed',
+          settings: { autoRecall: true, autoCapture: false, includeGlobal: false, budget: 4000 },
+          scopes: ['global'], projects: [], sessions: [], turns: [],
+        };
+      }
+      return { ok: true, items: [] };
+    },
+  });
+  try {
+    const turnTailReg = h.registered.get('conversation.chat.turnTail');
+    assert.deepEqual({ ...turnTailReg?.spec }, { name: 'conversation.chat.turnTail', id: 'juzi-memory-turn-tail', order: 40 });
+    const bundleConfigReg = h.registered.get('plugins.bundle.config');
+    assert.deepEqual({ ...bundleConfigReg?.spec }, { name: 'plugins.bundle.config', key: '@juzi/dsh-memory' });
+    const panelReg = h.registered.get('sidebar.panellist');
+    assert.equal(panelReg?.spec.id, '@juzi/dsh-memory');
+    assert.equal(panelReg?.spec.order, 11);
+
+    const compactIcon = panelReg.component({ size: 16, active: false });
+    assert.equal(compactIcon.props.width, 16);
+    assert.equal(compactIcon.props.height, 16);
+    assert.equal(compactIcon.props.fill, 'none');
+    assert.equal(compactIcon.props['data-active'], undefined);
+
+    const activeRailIcon = panelReg.component({ size: 18, active: true });
+    assert.equal(activeRailIcon.props.width, 18);
+    assert.equal(activeRailIcon.props.height, 18);
+    assert.equal(activeRailIcon.props.fill, 'currentColor');
+    assert.equal(activeRailIcon.props['data-active'], 'true');
+
+    const defaultIcon = panelReg.component();
+    assert.equal(defaultIcon.props.width, 18);
+    assert.equal(defaultIcon.props.height, 18);
+
+    h.render(bundleConfigReg.component, { view: 'page' }, 'bundle-config');
+    await flushAsync();
+    const configTree = h.render(bundleConfigReg.component, { view: 'page' }, 'bundle-config');
+    assert.equal(configTree.props['data-view'], 'page');
+    assert.match(textOf(configTree), /LocalMemory 连接入口已配置/);
+    assert.match(textOf(configTree), /无法连接本机记忆/);
+    const switches = collectNodes(configTree, n => n.type === 'input' && n.props?.role === 'switch');
+    assert.equal(switches.length, 3);
+  } finally {
+    h.dispose();
+  }
+
+  const legacyHost = createClientHarness({ supportedSlots: new Set(['main', 'sidebar.panellist', 'settings.section']) });
+  try {
+    assert.equal(legacyHost.registered.has('conversation.chat.turnTail'), false);
+    assert.equal(legacyHost.registered.has('plugins.bundle.config'), false);
+    assert.equal(legacyHost.registered.has('sidebar.panellist'), true);
+  } finally {
+    legacyHost.dispose();
+  }
+});
+
+test('turnTail returns null when idle and deduplicates fetches across multiple mounted turns', async () => {
+  const h = createClientHarness({
+    fetchImpl: ({ action }) => {
+      if (action === 'status') {
+        return {
+          ok: true, configured: true, scope_id: 'project:atlas',
+          settings: { autoRecall: false, autoCapture: false, includeGlobal: false, budget: 4000 },
+          turns: [{ turn: 3, scope_id: 'project:atlas', capture: 'disabled' }],
+        };
+      }
+      return { ok: true, items: [] };
+    },
+  });
+  try {
+    const TurnTail = h.registered.get('conversation.chat.turnTail').component;
+    assert.equal(h.render(TurnTail, { sessionId: 's1', turn: { turn: 1 }, seq: 10 }, 't1'), null);
+    assert.equal(h.render(TurnTail, { sessionId: 's1', turn: { turn: 2 }, seq: 20 }, 't2'), null);
+    assert.equal(h.render(TurnTail, { sessionId: 's1', turn: { turn: 3 }, seq: 30 }, 't3'), null);
+    await flushAsync();
+    assert.equal(h.requests.filter(r => r.action === 'status').length, 1);
+    assert.equal(h.requests.filter(r => r.action === 'reviews').length, 0);
+    assert.equal(h.render(TurnTail, { sessionId: 's1', turn: { turn: 1 }, seq: 10 }, 't1'), null);
+    assert.equal(h.render(TurnTail, { sessionId: 's1', turn: { turn: 2 }, seq: 20 }, 't2'), null);
+    assert.equal(h.render(TurnTail, { sessionId: 's1', turn: { turn: 3 }, seq: 30 }, 't3'), null);
+  } finally {
+    h.dispose();
+  }
+});
+
+test('turnTail retries an aborted mount read and clears status when the replacement host is unavailable', async () => {
+  let statusCalls = 0, firstSignal, finishFirst;
+  const failedStatus = {
+    ok: true, configured: true, scope_id: 'project:atlas', settings: { autoCapture: true },
+    turns: [{ turn: 1, scope_id: 'project:atlas', capture: 'failed', error: 'session_not_durable' }],
+  };
+  const h = createClientHarness({
+    fetchImpl: ({ action, signal }) => {
+      if (action === 'reviews') return { items: [{ id: 'review-1' }] };
+      statusCalls++;
+      if (statusCalls === 1) {
+        firstSignal = signal;
+        return new Promise(resolve => { finishFirst = resolve; });
+      }
+      return statusCalls === 2 ? failedStatus : { httpOk: false, error: 'connection_unavailable' };
+    },
+  });
+  try {
+    const TurnTail = h.registered.get('conversation.chat.turnTail').component;
+    const render = () => h.render(TurnTail, { sessionId: 's1', turn: { turn: 1 }, seq: 10 }, 'tail');
+    render();
+    await flushAsync();
+    h.unmount('tail');
+    assert.equal(firstSignal.aborted, true);
+    render();
+    await flushAsync();
+    assert.equal(statusCalls, 2);
+    assert.match(textOf(render()), /重试采集/);
+    finishFirst({});
+    await flushAsync();
+    assert.match(textOf(render()), /重试采集/);
+    h.resetConnection();
+    assert.equal(render(), null);
+    await flushAsync();
+    assert.equal(statusCalls, 3);
+    assert.equal(render(), null);
+  } finally {
+    h.dispose();
+  }
+});
+
+test('turnTail renders failed capture card with retry, open-tab, and dismiss scoped to current turn seq', async () => {
+  let captureState = 'failed';
+  const h = createClientHarness({
+    fetchImpl: ({ action, method, params }) => {
+      if (action === 'capture' && method === 'POST') {
+        assert.deepEqual(params, { session_id: 's1', turn: 2 });
+        captureState = 'committed';
+        return { ok: true, status: 'committed', turn: 2 };
+      }
+      if (action === 'status') {
+        return {
+          ok: true, configured: true, scope_id: 'project:atlas',
+          settings: { autoRecall: true, autoCapture: true, includeGlobal: false, budget: 4000 },
+          turns: captureState === 'failed'
+            ? [{ turn: 2, scope_id: 'project:atlas', capture: 'failed', error: 'session_not_durable' }]
+            : [{ turn: 2, scope_id: 'project:atlas', capture: 'committed', receipts: [{ evidence: [{ event_id: 'e1' }, { event_id: 'e2' }], candidates: { candidates: 1, duplicates: 0, pending: 0, rejected: 0 } }] }],
+        };
+      }
+      if (action === 'reviews') return { ok: true, items: [{ id: 'rev-1', kind: 'candidate' }] };
+      return { ok: true };
+    },
+  });
+  try {
+    const TurnTail = h.registered.get('conversation.chat.turnTail').component;
+    h.render(TurnTail, { sessionId: 's1', turn: { turn: 1 }, seq: 10 }, 't1');
+    h.render(TurnTail, { sessionId: 's1', turn: { turn: 2 }, seq: 20 }, 't2');
+    await flushAsync();
+
+    assert.equal(h.render(TurnTail, { sessionId: 's1', turn: { turn: 1 }, seq: 10 }, 't1'), null);
+    const failedTree = h.render(TurnTail, { sessionId: 's1', turn: { turn: 2 }, seq: 20 }, 't2');
+    assert.equal(failedTree.props['data-tone'], 'error');
+    assert.match(textOf(failedTree), /第 2 轮记忆采集失败/);
+    assert.match(textOf(failedTree), /宿主未确认日志落盘/);
+
+    const buttons = collectNodes(failedTree, n => n.type === 'button');
+    const retryBtn = buttons.find(b => textOf(b) === '重试采集');
+    const openBtn = buttons.find(b => textOf(b) === '查看本轮记忆');
+    const dismissBtn = buttons.find(b => textOf(b) === '收起');
+    assert.ok(retryBtn && openBtn && dismissBtn);
+
+    openBtn.props.onClick();
+    assert.deepEqual(h.openedTabs, ['juzi-memory']);
+
+    await retryBtn.props.onClick();
+    await flushAsync();
+    const committedTree = h.render(TurnTail, { sessionId: 's1', turn: { turn: 2 }, seq: 20 }, 't2');
+    assert.equal(committedTree.props['data-tone'], 'info');
+    assert.match(textOf(committedTree), /第 2 轮已记录记忆/);
+    assert.match(textOf(committedTree), /2 条证据 · 1 个新候选/);
+
+    const committedDismiss = collectNodes(committedTree, n => n.type === 'button').find(b => textOf(b) === '收起');
+    committedDismiss.props.onClick();
+    assert.equal(h.render(TurnTail, { sessionId: 's1', turn: { turn: 2 }, seq: 20 }, 't2'), null);
+
+    h.render(TurnTail, { sessionId: 's1', turn: { turn: 3 }, seq: 30 }, 't3');
+    await flushAsync();
+    const nextTurnTree = h.render(TurnTail, { sessionId: 's1', turn: { turn: 3 }, seq: 30 }, 't3');
+    assert.match(textOf(nextTurnTree), /1 条待审核记忆候选/);
+  } finally {
+    h.dispose();
+  }
+});
+
+test('turnTail shows matching failed/partial earlier turn while keeping non-actionable latest turn empty', async () => {
+  const h = createClientHarness({
+    fetchImpl: ({ action }) => {
+      if (action === 'status') {
+        return {
+          ok: true, configured: true, scope_id: 'project:atlas',
+          settings: { autoRecall: true, autoCapture: false, includeGlobal: false, budget: 4000 },
+          turns: [
+            { turn: 2, scope_id: 'project:atlas', capture: 'disabled' },
+            { turn: 1, scope_id: 'project:atlas', capture: 'partial', receipts: [{ evidence: [{ event_id: 'e1' }], candidates: { pending: 2 } }] },
+          ],
+        };
+      }
+      return { ok: true, items: [] };
+    },
+  });
+  try {
+    const TurnTail = h.registered.get('conversation.chat.turnTail').component;
+    h.render(TurnTail, { sessionId: 's2', turn: { turn: 1 }, seq: 10 }, 't1');
+    h.render(TurnTail, { sessionId: 's2', turn: { turn: 2 }, seq: 20 }, 't2');
+    await flushAsync();
+
+    const partialTree = h.render(TurnTail, { sessionId: 's2', turn: { turn: 1 }, seq: 10 }, 't1');
+    assert.equal(partialTree.props['data-tone'], 'warn');
+    assert.match(textOf(partialTree), /第 1 轮记忆提炼未完成/);
+    assert.match(textOf(partialTree), /2 项待续做提炼/);
+    assert.ok(collectNodes(partialTree, n => n.type === 'button' && textOf(n) === '续做提炼').length === 1);
+    assert.equal(h.render(TurnTail, { sessionId: 's2', turn: { turn: 2 }, seq: 20 }, 't2'), null);
+  } finally {
+    h.dispose();
+  }
+});

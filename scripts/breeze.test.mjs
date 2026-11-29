@@ -383,30 +383,383 @@ test('cookie parser accepts Cookie-Editor JSON and Netscape text, dropping unrel
   assert.equal(host.resolveInstruction({ emotion: 'happy' }), host.EMOTION_PRESETS.find(p => p.id === 'happy').instruction);
 });
 
-test('Web module keeps its DSH panel, navigation and conversation registrations', () => {
+function createMockReact() {
+  let stateSlots = [];
+  let cursor = 0;
+  return {
+    resetRender() {
+      cursor = 0;
+    },
+    clearState() {
+      stateSlots = [];
+      cursor = 0;
+    },
+    createElement(type, props, ...children) {
+      return { type, props: props || {}, children: children.flat() };
+    },
+    useState(initial) {
+      const idx = cursor++;
+      if (!(idx in stateSlots)) {
+        stateSlots[idx] = typeof initial === 'function' ? initial() : initial;
+      }
+      const setState = next => {
+        stateSlots[idx] = typeof next === 'function' ? next(stateSlots[idx]) : next;
+      };
+      return [stateSlots[idx], setState];
+    },
+    useRef(initial) {
+      const idx = cursor++;
+      if (!(idx in stateSlots)) stateSlots[idx] = { current: initial };
+      return stateSlots[idx];
+    },
+    useEffect() {},
+    useSyncExternalStore(_subscribe, getSnapshot) {
+      return getSnapshot();
+    },
+  };
+}
+
+function collectNodes(node, out = []) {
+  if (node == null || typeof node === 'boolean') return out;
+  if (Array.isArray(node)) {
+    for (const item of node) collectNodes(item, out);
+    return out;
+  }
+  if (typeof node === 'object') {
+    out.push(node);
+    if (Array.isArray(node.children)) collectNodes(node.children, out);
+  }
+  return out;
+}
+
+function textOf(node) {
+  if (node == null || typeof node === 'boolean') return '';
+  if (typeof node === 'string' || typeof node === 'number') return String(node);
+  if (Array.isArray(node)) return node.map(textOf).join('');
+  if (typeof node === 'object' && Array.isArray(node.children)) return textOf(node.children);
+  return '';
+}
+
+test('Web module keeps its DSH 0.2.2 native slots, SidebarIcon protocol, and zero-idle ComposerVoiceBar', async () => {
   let module;
+  const storage = new Map();
+  const openedPanels = [];
+  let ttsDeferred = null;
+  let failNextTts = false;
+  let lastConfigPost = null;
+  let configFailureStatus = null;
+  let finishConfig = null;
+  let delayConfig = false;
+  let finishStatus = null;
+  let delayStatus = false;
+  const configEndpoints = [];
+
+  const mockReact = createMockReact();
   const document = {
     createElement: () => ({ dataset: {}, remove() {} }),
     head: { appendChild() {} },
+    addEventListener() {},
+    removeEventListener() {},
   };
-  const window = { __ModuleLoader__: { load(entry) { module = entry; } } };
-  runInNewContext(readFileSync(new URL('lib/client.js', pluginDir), 'utf8'), { window, document });
+  class MockAudio {
+    constructor() {
+      this.preload = '';
+      this.src = '';
+      this.paused = true;
+      this.onended = null;
+      this.onerror = null;
+    }
+    play() {
+      this.paused = false;
+      return Promise.resolve();
+    }
+    pause() {
+      this.paused = true;
+    }
+    removeAttribute() {
+      this.src = '';
+    }
+    load() {}
+  }
+
+  const mockFetch = async (url, options = {}) => {
+    const href = String(url);
+    if (href.includes('api/juzi.breeze.clip_take')) {
+      return Response.json({ clip: null });
+    }
+    if (href.includes('api/juzi.breeze.tts')) {
+      if (failNextTts) {
+        failNextTts = false;
+        return Response.json({ ok: false, error: '合成额度不足' }, { status: 500 });
+      }
+      return await new Promise(resolve => {
+        ttsDeferred = () =>
+          resolve(
+            Response.json({
+              ok: true,
+              file: 'reply.wav',
+              url: 'api/juzi.breeze.audio?name=reply.wav',
+              bytes: 46,
+              durationSeconds: 1.2,
+              voiceId: 'v-custom',
+            }),
+          );
+      });
+    }
+    if (/api\/juzi\.breeze\.(config|settings)$/.test(href) && options.method === 'POST') {
+      const endpoint = href.split('.').at(-1);
+      configEndpoints.push(endpoint);
+      lastConfigPost = JSON.parse(options.body);
+      if (endpoint === 'config' && configFailureStatus) {
+        return Response.json({ ok: false, error: '配置服务暂不可用' }, { status: configFailureStatus });
+      }
+      const response = Response.json({ ok: true, config: lastConfigPost });
+      if (delayConfig) return new Promise(resolve => { finishConfig = () => resolve(response); });
+      return response;
+    }
+    if (href.includes('api/juzi.breeze.status')) {
+      const response = Response.json({
+        configured: true,
+        apiKeyMasked: 'brz_****8899',
+        balance: 36.5,
+        cookieCount: 2,
+        cookieSyncAt: '2026-11-29T10:00:00.000Z',
+        authExpiresAt: '2026-12-20T00:00:00.000Z',
+        dailyClaim: { available: false, claimedToday: true, amount: 5 },
+        voices: [
+          { id: 'v-custom', name: '定制女声', origin: 'cloned' },
+          { id: 'v-public', name: '标准旁白', origin: 'public' },
+        ],
+        config: {
+          hasApiKey: true,
+          defaultVoiceId: 'v-custom',
+          defaultVoiceName: '定制女声',
+          autoRead: false,
+          readMode: 'summary',
+        },
+      });
+      if (delayStatus) return new Promise(resolve => { finishStatus = () => resolve(response); });
+      return response;
+    }
+    return Response.json({ ok: true });
+  };
+
+  const window = {
+    __ModuleLoader__: {
+      load(entry) {
+        module = entry;
+      },
+    },
+    localStorage: {
+      getItem: k => (storage.has(k) ? storage.get(k) : null),
+      setItem: (k, v) => storage.set(k, String(v)),
+    },
+  };
+  runInNewContext(readFileSync(new URL('lib/client.js', pluginDir), 'utf8'), {
+    window,
+    document,
+    Audio: MockAudio,
+    fetch: mockFetch,
+    URLSearchParams,
+    AbortController,
+    AbortSignal,
+    setTimeout,
+    clearTimeout,
+    setInterval,
+    clearInterval,
+  });
+
   assert.equal(module.id, '@juzi/dsh-breeze');
   const plugin = module.factory(name => {
     assert.equal(name, 'react');
-    return { createElement() {} };
+    return mockReact;
   });
   const registered = new Map();
+  const specs = new Map();
   plugin.apply({
     effect: fn => fn(),
+    layout: { openPanel: id => openedPanels.push(id) },
     slots: {
       inject: (_name, fn) => fn(),
-      register: (spec, component) => registered.set(spec.name, component),
+      register: (spec, component) => {
+        registered.set(spec.name, component);
+        specs.set(spec.name, spec);
+      },
     },
   });
+
   assert.deepEqual([...registered.keys()], [
-    'main', 'shell.overlay', 'sidebar.panellist', 'conversation.chat.assistant-actions', 'conversation.input.dock',
+    'main',
+    'shell.overlay',
+    'sidebar.panellist',
+    'conversation.chat.assistant-actions',
+    'conversation.input.right',
+    'conversation.input.dock',
+    'plugins.bundle.config',
   ]);
+  assert.equal(specs.get('main').key, '@juzi/dsh-breeze');
+  assert.equal(specs.get('conversation.input.right').id, 'juzi-breeze-voice-trigger');
+  assert.equal(specs.get('conversation.input.right').order, 20);
+  assert.equal(specs.get('conversation.input.dock').id, 'juzi-breeze-composer-bar');
+  assert.equal(specs.get('plugins.bundle.config').key, '@juzi/dsh-breeze');
+
+  // 1) sidebar.panellist SidebarIcon({ size, active }) protocol
+  const SidebarIcon = registered.get('sidebar.panellist');
+  const sizedEl = SidebarIcon({ size: 16, active: true });
+  assert.equal(sizedEl.props.size, 16);
+  assert.equal(sizedEl.props.active, true);
+  const svgActive = sizedEl.type(sizedEl.props);
+  assert.equal(svgActive.type, 'svg');
+  assert.equal(svgActive.props.width, 16);
+  assert.equal(svgActive.props.height, 16);
+  assert.equal(svgActive.props['data-active'], 'true');
+
+  const defaultEl = SidebarIcon();
+  assert.equal(defaultEl.props.size, 18);
+  assert.equal(defaultEl.props.active, false);
+
+  // 2) Zero-idle ComposerVoiceBar -> active playback (loading -> playing -> paused -> idle) & error dismissal
+  const ComposerVoiceBar = registered.get('conversation.input.dock');
+  const AssistantReadAction = registered.get('conversation.chat.assistant-actions');
+  assert.equal(ComposerVoiceBar(), null);
+
+  const actionBtn = AssistantReadAction({
+    messageId: 'msg-1',
+    useChat: () => '这是一段测试朗读内容',
+  });
+  actionBtn.props.onClick({ stopPropagation() {} });
+  // Wait for clip_take microtask to advance into tts request (loading state)
+  await new Promise(resolve => setTimeout(resolve, 20));
+  const loadingDock = ComposerVoiceBar();
+  assert.ok(loadingDock, 'ComposerVoiceBar should render while generating');
+  assert.equal(loadingDock.props['data-state'], 'loading');
+  assert.match(textOf(loadingDock), /合成中/);
+
+  // Resolve TTS fetch -> playing state
+  assert.equal(typeof ttsDeferred, 'function');
+  ttsDeferred();
+  await new Promise(resolve => setTimeout(resolve, 20));
+  const playingDock = ComposerVoiceBar();
+  assert.ok(playingDock, 'ComposerVoiceBar should render while playing');
+  assert.equal(playingDock.props['data-state'], 'playing');
+  const pauseBtn = collectNodes(playingDock).find(n => n.type === 'button' && textOf(n) === '暂停');
+  assert.ok(pauseBtn, 'playing bar should expose pause control');
+  pauseBtn.props.onClick();
+
+  const pausedDock = ComposerVoiceBar();
+  assert.equal(pausedDock.props['data-state'], 'paused');
+  const stopBtn = collectNodes(pausedDock).find(n => n.type === 'button' && textOf(n) === '停止');
+  assert.ok(stopBtn, 'paused bar should expose stop control');
+  stopBtn.props.onClick();
+  assert.equal(ComposerVoiceBar(), null, 'ComposerVoiceBar returns null after stop');
+
+  // Playback error state shows compact error bar and dismisses back to null
+  failNextTts = true;
+  actionBtn.props.onClick({ stopPropagation() {} });
+  await new Promise(resolve => setTimeout(resolve, 20));
+  const errorDock = ComposerVoiceBar();
+  assert.ok(errorDock, 'ComposerVoiceBar should show active voice error');
+  assert.equal(errorDock.props['data-error'], 'true');
+  assert.match(textOf(errorDock), /合成额度不足/);
+  const dismissBtn = collectNodes(errorDock).find(n => n.type === 'button' && textOf(n) === '关闭');
+  assert.ok(dismissBtn);
+  dismissBtn.props.onClick();
+  assert.equal(ComposerVoiceBar(), null);
+
+  // 3) ComposerVoiceTrigger in conversation.input.right
+  const ComposerVoiceTrigger = registered.get('conversation.input.right');
+  mockReact.clearState();
+  const closedTree = ComposerVoiceTrigger();
+  assert.equal(closedTree.props['data-window-drag-exclude'], 'true');
+  const triggerBtn = collectNodes(closedTree).find(
+    n => n.type === 'button' && n.props.className === 'jbx-trigger-btn',
+  );
+  assert.ok(triggerBtn);
+  triggerBtn.props.onClick({ stopPropagation() {} });
+
+  mockReact.resetRender();
+  const openTree = ComposerVoiceTrigger();
+  const popover = collectNodes(openTree).find(n => n.props && n.props.role === 'dialog');
+  assert.ok(popover, 'clicking trigger should open voice quick popover');
+  assert.equal(popover.props['data-window-drag-exclude'], 'true');
+  assert.match(textOf(popover), /自动朗读/);
+  assert.match(textOf(popover), /朗读模式/);
+  const openStudioBtn = collectNodes(popover).find(
+    n => n.type === 'button' && textOf(n) === '打开完整语音工作台',
+  );
+  assert.ok(openStudioBtn);
+  openStudioBtn.props.onClick();
+  assert.deepEqual(openedPanels, ['@juzi/dsh-breeze']);
+
+  // 4) PluginBundleConfig in plugins.bundle.config
+  const PluginBundleConfig = registered.get('plugins.bundle.config');
+  mockReact.clearState();
+  const cfgTree = PluginBundleConfig();
+  const refreshBtn = collectNodes(cfgTree).find(
+    n => n.type === 'button' && textOf(n) === '立即刷新状态',
+  );
+  assert.ok(refreshBtn);
+  await refreshBtn.props.onClick();
+
+  mockReact.resetRender();
+  const loadedCfgTree = PluginBundleConfig();
+  const cfgText = textOf(loadedCfgTree);
+  assert.match(cfgText, /API 已连接/);
+  assert.match(cfgText, /余额 36\.5/);
+  assert.match(cfgText, /今日已签到/);
+  assert.match(cfgText, /Cookie 已同步/);
+  const fullModeBtn = collectNodes(loadedCfgTree).find(
+    n => n.type === 'button' && textOf(n) === '全文',
+  );
+  assert.ok(fullModeBtn);
+  const configButton = label => {
+    mockReact.resetRender();
+    return collectNodes(PluginBundleConfig()).find(n => n.type === 'button' && textOf(n) === label);
+  };
+  configFailureStatus = 503;
+  await fullModeBtn.props.onClick();
+  assert.deepEqual(configEndpoints, ['config']);
+  assert.equal(configButton('全文').props['data-active'], undefined);
+  assert.equal(storage.has('juzi.breeze.readMode'), false);
+  assert.equal(JSON.parse(storage.get('juzi.breeze.statusCache')).config.readMode, 'summary');
+  mockReact.resetRender();
+  const alert = collectNodes(PluginBundleConfig()).find(n => n.props.role === 'alert');
+  assert.match(textOf(alert), /配置服务暂不可用/);
+
+  delayStatus = true;
+  const staleRefresh = configButton('立即刷新状态').props.onClick();
+  configFailureStatus = 404;
+  delayConfig = true;
+  const save = configButton('全文').props.onClick();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(configEndpoints, ['config', 'config', 'settings']);
+  assert.equal(configButton('全文').props['data-active'], undefined);
+  finishConfig();
+  await save;
+  finishStatus();
+  await staleRefresh;
+  assert.deepEqual(lastConfigPost, { readMode: 'full' });
+  assert.equal(configButton('全文').props['data-active'], true);
+  assert.equal(JSON.parse(storage.get('juzi.breeze.readMode')), 'full');
+  assert.equal(JSON.parse(storage.get('juzi.breeze.statusCache')).config.readMode, 'full');
+
+  configFailureStatus = null;
+  delayConfig = false;
+  mockReact.clearState();
+  const Studio = registered.get('main');
+  const slider = () => {
+    mockReact.resetRender();
+    return collectNodes(Studio()).find(n => n.type === 'input' && n.props['aria-label'] === '语速调节');
+  };
+  const savesBeforeDrag = configEndpoints.length;
+  slider().props.onChange({ target: { value: '1.2' } });
+  slider().props.onChange({ target: { value: '1.4' } });
+  assert.equal(slider().props.value, 1.4);
+  assert.equal(configEndpoints.length, savesBeforeDrag);
+  await new Promise(resolve => setTimeout(resolve, 225));
+  assert.equal(configEndpoints.length, savesBeforeDrag + 1);
+  assert.deepEqual(lastConfigPost, { speed: 1.4 });
+  assert.equal(JSON.parse(storage.get('juzi.breeze.speed')), 1.4);
 });
 
 test('Chrome extension and fallback scripts ship with the plugin', () => {

@@ -1,6 +1,6 @@
 {
   "name": "@juzi/dsh-changes",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "private": true,
   "type": "module",
   "description": "在 DSH 右侧实时查看每轮文件变更与差异，记录仅保留至本次运行结束。",
@@ -23,7 +23,8 @@
         "@deepseek-ai/dsh-api-session-controller",
         "@deepseek-ai/dsh-client-ui-sidebar-right",
         "@deepseek-ai/dsh-client-ui-conversation",
-        "@deepseek-ai/dsh-client-ui-deliverables"
+        "@deepseek-ai/dsh-client-ui-deliverables",
+        "@deepseek-ai/dsh-client-ui-plugin-manager"
       ]
     }
   },

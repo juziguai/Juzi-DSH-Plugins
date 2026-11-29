@@ -16,8 +16,8 @@
       "path": "plugins/dsh-layout-memory",
       "title": { "en": "Layout Memory", "zh": "布局记忆" },
       "description": {
-        "en": "Remember left and right sidebar widths across cold starts without changing panel visibility or tabs. Supports DSH 0.2.1-rc.3 and 0.2.2-rc.3.",
-        "zh": "记住左右侧栏宽度并在冷启动恢复，不接管面板开关或标签页；支持DSH 0.2.1-rc.3与0.2.2-rc.3。"
+        "en": "Remember left and right sidebar widths across cold starts without changing panel visibility or tabs. Supports DSH 0.2.1-rc.3 and 0.2.2-rc.5.",
+        "zh": "记住左右侧栏宽度并在冷启动恢复，不接管面板开关或标签页；支持DSH 0.2.1-rc.3至0.2.2-rc.5。"
       },
       "author": "Juzi",
       "metadata": { "category": "interface", "keywords": ["layout", "width", "persistence", "布局", "宽度", "记忆"] }
@@ -34,10 +34,10 @@
     },
     {
       "path": "plugins/dsh-changes",
-      "title": { "en": "Changes", "zh": "变更" },
+      "title": { "en": "Turn Changes", "zh": "轮次变更" },
       "description": {
-        "en": "Live per-turn file changes and diffs in the right sidebar. Requires local Git; history lasts only for the current Host run.",
-        "zh": "在右侧实时查看本轮与历史轮次的文件修改、增删行数和差异。需要本机 Git；仅保留本次运行记录。"
+        "en": "Live per-turn file changes, diffs, and one-click quote-to-draft in the right sidebar; works in non-Git directories and complements Forge. History lasts only for the current Host run.",
+        "zh": "在右侧按对话轮次实时追踪文件修改、查看差异并一键引用到草稿（非 Git 目录可用，与官方 Forge 变更请求互补）；仅保留本次运行记录。"
       },
       "author": "Juzi",
       "metadata": { "category": "interface", "keywords": ["changes", "diff", "live", "变更", "差异", "实时"] }
@@ -76,8 +76,8 @@
       "path": "plugins/juzi-win-dsh",
       "title": { "en": "Computer Control", "zh": "电脑控制" },
       "description": {
-        "en": "Seventeen Windows MCP tools for windows, screenshots, input, window management, drag/hover, waits, clipboard, app launching and OCR. Requires Python and Pillow; confirmation modes supported.",
-        "zh": "17个Windows桌面MCP工具：窗口、截图、输入、窗口管理、拖拽悬停、等待、剪贴板、应用启动与OCR找字。支持确认模式；需Python和Pillow。"
+        "en": "Twenty-one Windows MCP tools for UIA inspection, OCR, WGC/desktop screenshots, input, window management, Chrome/Edge CDP, and remote SSH bridge, with DSH native status and approval summary UI. Requires Python and Pillow.",
+        "zh": "21 个 Windows 桌面 MCP 工具：UIA 控件树、OCR 读屏、截图、输入、窗口管理、Chrome/Edge CDP 与远程 SSH 桥接，内置 DSH 状态安全面板与结构化脱敏审批摘要；需 Python 和 Pillow。"
       },
       "author": "Juzi",
       "metadata": { "category": "tools", "keywords": ["windows", "desktop", "automation", "MCP", "电脑控制", "截图", "点击"] }

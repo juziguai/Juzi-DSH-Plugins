@@ -1,6 +1,6 @@
 # DSH Memory · 记忆
 
-`@juzi/dsh-memory` **0.2.0**，面向 DSH **0.2.2-rc.1 ~ 0.2.2-rc.3**（`engines.dsh` 与宿主 peer 均为 `>=0.2.2-rc.1 <0.2.3-0`），通过官方 MCP stdio 连接 LocalMemory 2.0.0 / schema7。0.1.0 只适用于 DSH 0.2.1，不能在 0.2.2 上继续使用；不要降级桌面端。新增左侧记忆管理、设置中的独立采集／召回开关及会话右侧本轮记录；候选没有页面批准能力。
+`@juzi/dsh-memory` **0.2.1**，面向 DSH **0.2.2-rc.1 ~ 0.2.2-rc.5**（`engines.dsh` 与宿主 peer 均为 `>=0.2.2-rc.1 <0.2.3-0`），通过官方 MCP stdio 连接 LocalMemory 2.0.0 / schema7。0.1.0 只适用于 DSH 0.2.1，不能在 0.2.2 上继续使用；不要降级桌面端。新增左侧记忆管理（支持 `sidebar.panellist` 的 `{ size, active }` 入口图标协议）、设置页与插件详情页（`plugins.bundle.config`）同步配置、会话右侧本轮记录，以及完成回合尾部紧凑状态卡（`conversation.chat.turnTail`）；候选没有页面批准能力。
 
 ## 本地配置
 
@@ -34,6 +34,12 @@
 
 右侧分别显示当前可用快照和本轮最近一次注入。每次模型请求前会重新校验快照。历史记录表示宿主接受了注入。快照替换及卸载后，原始聊天、已发送内容及宿主历史保留。
 
+### DSH 0.2.2 原生 UI 融合
+
+- **回合尾部记忆卡（`conversation.chat.turnTail`）**：按会话共享缓存状态（不逐轮重复发请求），仅在最新完成回合有新采集记录／待审核候选，或对应回合采集失败／提炼待续做时展示紧凑卡片，提供「重试采集／续做提炼」「查看本轮记忆」与按回合 `seq` 收起；无可执行状态时返回 `null` 零占位，并通过 `ctx.slots.inject` 兼容旧宿主。
+- **侧栏入口图标协议（`sidebar.panellist`）**：图标响应 `{ size, active }` 属性，自动适配窄栏（18px）、宽栏与入口自定义菜单（16px）及激活态样式。
+- **插件详情页原生配置（`plugins.bundle.config`）**：以 `@juzi/dsh-memory` 注册配置面板，复用记忆设置与连接状态视图，可在 DSH 插件管理详情页直接调整召回／采集开关、预算与项目绑定。
+
 `turn/end`仅为内存提交通知；必须`ctx.sessions.flush(session)===true`才采集。保存用户／助手角色、工具调用及结果、原生session/seq/时间；PTC子调用保留配对及父调用JSON证据，孤立结果保留为经历。批次按128事件与1MiB UTF-8预算分片。跳过插件注入、记忆工具结果和继承fork事件。回执幂等键从稳定事件内容生成；失败显式显示，可重试本轮，无持久队列和静默自动重写。
 
 证据保存与候选提炼分阶段原子提交。单次提炼最多新增128个候选，复用已有事实不占新建预算，剩余项明确返回partial及pending原因；右侧分别显示证据、候选、复用、待提炼及拒绝数，可续做未完成提炼。同一请求重试不重复保存证据或已完成候选；旧格式回执可补齐漏提炼项。可信批量提炼不消耗模型交互限额，交互写入仍按身份和项目限制10条/分钟、200条/天；候选始终需要本地审核。
@@ -42,14 +48,14 @@
 
 ## 验证与回退
 
-仓库默认 `npm test` 使用离线用例，其中记忆用例16项，不加载真实 DSH。`scripts/memory-native.mjs` 使用 0.2.2 的独立原生 executor，可指定兼容版本的 npm DSH 目录验证官方 MCP 与 Session。
+仓库默认 `npm test` 使用离线用例，其中记忆用例20项，不加载真实 DSH。`scripts/memory-native.mjs` 使用 0.2.2 的独立原生 executor，可指定兼容版本的 npm DSH 目录验证官方 MCP 与 Session。
 
 MateBook 桌面端已是 DSH 0.2.2-rc.1 时，合并后做隔离冒烟，不要降级宿主：
 
 1. 使用独立 `DSH_HOME`、独立 profile 和空库，不要覆盖生产 profile。先停用已安装的旧 `@juzi/dsh-memory`。目录与 tarball 互相切换后若仍报旧来源路径，保存错误并正常重启该测试 Web 后再装。
-2. 二选一安装本版本 0.2.0：
+2. 二选一安装本版本 0.2.1：
    - 目录：DSH「插件 → 添加插件 → 安装第三方插件」，选择仓库中的 `plugins/dsh-memory`。
-   - tarball：在仓库根目录执行 `npm pack ./plugins/dsh-memory`，再安装生成的 `juzi-dsh-memory-0.2.0.tgz`。
+   - tarball：在仓库根目录执行 `npm pack ./plugins/dsh-memory`，再安装生成的 `juzi-dsh-memory-0.2.1.tgz`。
 3. 宿主安装器需解析 peer。0.2.2-rc.1 已随桌面端提供 `@deepseek-ai/dsh-tool-executor-native` 以及其余 `@deepseek-ai/dsh-*` 包，不要单独降级这些包。
 4. 按上文把绝对路径写入 profile 的 `cordis.patch.yml` 后从 UI 启用。冒烟只确认插件能加载（不再因 `mode: 'native'` 被拒绝），一次记忆调用不再报 `Tool batch execution failed`，未配置连接时页面仍只显示配置提示。通过后再考虑生产 profile。
 

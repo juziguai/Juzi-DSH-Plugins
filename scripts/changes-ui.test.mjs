@@ -9,7 +9,7 @@ import vm from 'node:vm';
 const anchor = process.env.DSH_ULTRA_UI_RUNTIME_ANCHOR;
 const deferred = () => { let resolve; const promise = new Promise(yes => { resolve = yes; }); return { promise, resolve }; };
 
-function createHeadlessClient({ subagentIds = new Set(), files = [] } = {}) {
+function createHeadlessClient({ subagentIds = new Set(), files = [], diffs = {}, sessionInput = null, insertScopedText, getSelection = null } = {}) {
   let cursor = 0, currentInstance = null;
   const React = {
     createElement(type, props, ...children) {
@@ -39,8 +39,8 @@ function createHeadlessClient({ subagentIds = new Set(), files = [] } = {}) {
     },
     useLayoutEffect(fn, deps) { React.useEffect(fn, deps); },
   };
-  let plugin;
-  const registered = new Map(), timers = [], fetches = [], openedResources = [], openedTabs = [], listListeners = new Set();
+  let plugin, tabDefinition = null, timerId = 0;
+  const registered = new Map(), registeredSpecs = new Map(), timers = new Map(), fetches = [], openedResources = [], openedTabs = [], listListeners = new Set();
   const list = {
     getSnapshot: () => ({ byId: {} }),
     subscribe(fn) { listListeners.add(fn); return () => listListeners.delete(fn); },
@@ -48,33 +48,65 @@ function createHeadlessClient({ subagentIds = new Set(), files = [] } = {}) {
   const fetch = async (url, options) => {
     const u = new URL(url, 'http://fixture.invalid/');
     const action = u.pathname.split('.').at(-1), sessionId = u.searchParams.get('sessionId');
-    fetches.push({ action, sessionId, signal: options?.signal });
+    fetches.push({ action, sessionId, file: u.searchParams.get('file'), revision: u.searchParams.get('revision'), signal: options?.signal });
     if (action === 'list') return { ok: true, json: async () => ({ turns: [{ turn: 1, status: 'finished' }], maxTurns: 30 }) };
+    if (action === 'diff') {
+      const fileId = u.searchParams.get('file');
+      const diffData = diffs[fileId] ?? { kind: 'text', hunks: [{ oldStart: 1, newStart: 1, lines: ['-old', '+new'] }] };
+      return { ok: true, json: async () => typeof diffData === 'function' ? diffData() : diffData };
+    }
     return {
       ok: true,
       json: async () => ({ turn: 1, status: 'finished', revision: 1, total: files.length, added: files.length, deleted: 0, officialSeq: null, files }),
     };
   };
+  const win = {
+    __ModuleLoader__: { load: ({ factory }) => { plugin = factory(() => React); } },
+    ...(getSelection ? { getSelection } : {}),
+  };
   vm.runInNewContext(readFileSync(new URL('../plugins/dsh-changes/lib/client.js', import.meta.url), 'utf8'), {
-    window: { __ModuleLoader__: { load: ({ factory }) => { plugin = factory(() => React); } } },
+    window: win,
     document: { createElement: () => ({ textContent: '', remove() {} }), head: { appendChild() {} }, addEventListener() {}, removeEventListener() {} },
     fetch, AbortController, URLSearchParams,
-    setTimeout(fn) { timers.push(fn); return timers.length; },
-    clearTimeout() {},
+    setTimeout(fn, delay = 0) { const id = ++timerId; timers.set(id, { fn, delay }); return id; },
+    clearTimeout(id) { timers.delete(id); },
   });
+  const resolveInput = typeof sessionInput === 'function' ? sessionInput : () => sessionInput;
+  const scopes = new Map();
   plugin.apply({
-    effect() {},
+    effect(fn) { fn(); },
     on() {},
     sessions: {
       list,
       binding: () => undefined,
       subagentAddress: sessionId => subagentIds.has(sessionId) ? { parentSessionId: 'main-session', childSessionId: sessionId, mode: 'subagent' } : undefined,
+      scope: sessionId => {
+        const input = resolveInput(sessionId);
+        if (!input) return undefined;
+        if (!scopes.has(sessionId)) {
+          const scope = {
+            sessionId,
+            get: name => name === 'conversation' ? { input: { for: target => target === scope ? input : null } } : undefined,
+          };
+          if (insertScopedText) scope.bail = (target, event, request) => {
+            assert.equal(target, scope);
+            assert.equal(event, 'slash/input-insert-text');
+            return insertScopedText(sessionId, request);
+          };
+          scopes.set(sessionId, scope);
+        }
+        return scopes.get(sessionId);
+      },
     },
     sidebarRight: { openTab: kind => openedTabs.push(kind) },
-    sidebarRightTabs: { register: () => () => {} },
+    sidebarRightTabs: { register: def => { tabDefinition = def; return () => {}; } },
     slots: {
       inject(_name, fn) { fn(); },
-      register(spec, component) { registered.set(spec.name, component); return () => registered.delete(spec.name); },
+      register(spec, component) {
+        registered.set(spec.name, component);
+        registeredSpecs.set(spec.name, spec);
+        return () => { registered.delete(spec.name); registeredSpecs.delete(spec.name); };
+      },
     },
   });
 
@@ -91,6 +123,13 @@ function createHeadlessClient({ subagentIds = new Set(), files = [] } = {}) {
       currentInstance = prevInstance; cursor = prevCursor;
       return expand(rendered, instances, id);
     }
+    if (node.props?.ref && typeof node.props.ref === 'object' && node.props.ref.current === null) {
+      const bounds = { bottom: 900 };
+      node.props.ref.current = {
+        contains: target => Boolean(target?.inDiff), querySelectorAll: () => [], querySelector: () => null,
+        getBoundingClientRect: () => bounds, closest: () => ({ getBoundingClientRect: () => bounds }), focus() {},
+      };
+    }
     return { ...node, props: { ...node.props, children: expand(node.props.children, instances, keyPrefix) } };
   }
   async function flush(instances) {
@@ -102,11 +141,23 @@ function createHeadlessClient({ subagentIds = new Set(), files = [] } = {}) {
         inst.effects[effect.idx] = { deps: effect.deps, cleanup };
       }
     }
-    while (timers.length) {
-      const fn = timers.shift();
-      await fn();
+    for (const [id, entry] of [...timers.entries()]) {
+      if (entry.delay > 0) continue;
+      timers.delete(id);
+      await entry.fn();
     }
     for (let i = 0; i < 6; i++) await Promise.resolve();
+  }
+  async function settle(instances, makeElement) {
+    let tree = expand(makeElement(), instances);
+    for (let pass = 0; pass < 6; pass++) {
+      const hasImmediate = [...timers.values()].some(entry => entry.delay <= 0);
+      const hasEffects = [...instances.values()].some(inst => inst.pendingEffects.length > 0);
+      if (!hasEffects && !hasImmediate) break;
+      await flush(instances);
+      tree = expand(makeElement(), instances);
+    }
+    return tree;
   }
   function findAll(node, predicate, out = []) {
     if (!node || typeof node !== 'object') return out;
@@ -125,13 +176,15 @@ function createHeadlessClient({ subagentIds = new Set(), files = [] } = {}) {
   async function renderTab(props) {
     const instances = new Map();
     const Body = registered.get('sidebar.right.pane.tab');
-    let tree = expand(React.createElement(Body, { useTabInfo: () => ({ tab }), ...props }), instances);
-    await flush(instances);
-    tree = expand(React.createElement(Body, { useTabInfo: () => ({ tab }), ...props }), instances);
+    const make = () => React.createElement(Body, { useTabInfo: () => ({ tab }), ...props });
+    let tree = await settle(instances, make);
     return {
-      tree,
+      get tree() { return tree; },
       text: () => textOf(tree),
       findAll: predicate => findAll(tree, predicate),
+      async rerender() {
+        tree = await settle(instances, make);
+      },
       unmount() {
         for (const inst of instances.values()) {
           for (const effect of inst.effects) effect?.cleanup?.();
@@ -144,7 +197,20 @@ function createHeadlessClient({ subagentIds = new Set(), files = [] } = {}) {
     const Header = registered.get('conversation.session.header.utilities');
     return expand(React.createElement(Header, props), instances);
   }
-  return { renderTab, renderHeader, fetches, openedResources, openedTabs, listListeners };
+  function renderTabTitle() {
+    const instances = new Map();
+    const Title = registered.get('sidebar.right.pane.tab.title');
+    return expand(React.createElement(Title, {}), instances);
+  }
+  function renderConfigCard(props = { view: 'page' }) {
+    const instances = new Map();
+    const Card = registered.get('plugins.bundle.config');
+    return expand(React.createElement(Card, props), instances);
+  }
+  return {
+    renderTab, renderHeader, renderTabTitle, renderConfigCard, textOf,
+    tabDefinition, registeredSpecs, fetches, openedResources, openedTabs, listListeners,
+  };
 }
 
 test('Changes UI: Windows drive-letter colons are preserved literal in file resource URIs while encoding segments and stripping leading ./', async () => {
@@ -213,6 +279,240 @@ test('Changes UI: hides header button on subagent sessions and renders friendly 
     assert.equal(client.fetches.length, 0);
   } finally {
     byHook.unmount();
+  }
+});
+
+test('Changes UI: registers 「轮次变更」 tab/guide/header labels and native plugins.bundle.config overview card', () => {
+  const client = createHeadlessClient();
+
+  assert.equal(client.tabDefinition?.id, '@juzi/dsh-changes');
+  assert.equal(client.tabDefinition?.title?.(), '轮次变更');
+  assert.equal(client.tabDefinition?.guide?.[0]?.title?.(), '轮次变更');
+  assert.equal(client.tabDefinition?.guide?.[0]?.description?.(), '按对话轮次实时追踪文件改动（非 Git 目录可用）');
+
+  const titleNode = client.renderTabTitle();
+  assert.equal(client.textOf(titleNode), '轮次变更');
+
+  const headerNode = client.renderHeader({ sessionId: 'main-session' });
+  assert.equal(headerNode?.type, 'button');
+  assert.equal(headerNode.props['aria-label'], '查看轮次变更');
+  assert.equal(headerNode.props.title, '查看轮次变更');
+  assert.equal(client.textOf(headerNode), '轮次变更');
+
+  const configSpec = client.registeredSpecs.get('plugins.bundle.config');
+  assert.deepEqual({ ...configSpec }, { name: 'plugins.bundle.config', key: '@juzi/dsh-changes' });
+  const cardText = client.textOf(client.renderConfigCard());
+  assert.match(cardText, /按对话轮次追踪/);
+  assert.match(cardText, /非 Git 目录可用/);
+  assert.match(cardText, /变更请求/);
+});
+
+test('Changes UI: 「引用到草稿」 invokes input.insertQuote + input.focus with bounded diff markdown and visual feedback', async () => {
+  const quoted = [];
+  let focusCalls = 0;
+  const hugeLines = Array.from({ length: 100 }, (_, idx) => `+const line${idx + 1} = ${idx + 1};`);
+  const client = createHeadlessClient({
+    files: [{ id: 'f1', path: 'src/app.js', display: 'src/app.js', status: 'modified', added: 100, deleted: 0 }],
+    diffs: { f1: { kind: 'text', hunks: [{ oldStart: 1, newStart: 1, lines: hugeLines }] } },
+    sessionInput: {
+      insertQuote(text) { quoted.push(text); return true; },
+      focus() { focusCalls++; },
+    },
+  });
+  const view = await client.renderTab({ sessionId: 'session:main' });
+  try {
+    const toggle = view.findAll(node => node.type === 'button' && node.props?.className === 'jc-file-toggle')[0];
+    assert.ok(toggle);
+    toggle.props.onClick();
+    await view.rerender();
+
+    const quoteButton = view.findAll(node => node.type === 'button' && node.props?.['aria-label'] === '引用到草稿')[0];
+    assert.ok(quoteButton, 'expected 「引用到草稿」 button in diff viewer header');
+    await quoteButton.props.onClick();
+    await view.rerender();
+
+    assert.equal(quoted.length, 1);
+    assert.equal(focusCalls, 1);
+    const payload = quoted[0];
+    assert.match(payload, /第 1 轮变更 · 修改 `src\/app\.js`（\+100 \/ -0）/);
+    assert.match(payload, /```diff\n@@ -1 \+1 @@\n\+const line1 = 1;/);
+    assert.match(payload, /已截断/);
+    const codeBlock = payload.match(/```diff\n([\s\S]*?)\n```/)?.[1] ?? '';
+    assert.ok(codeBlock.split('\n').length <= 60, `expected bounded diff <= 60 lines, got ${codeBlock.split('\n').length}`);
+    assert.doesNotMatch(payload, /line99/);
+
+    const updatedButton = view.findAll(node => node.type === 'button' && node.props?.['aria-label'] === '引用到草稿')[0];
+    assert.equal(client.textOf(updatedButton), '已引用');
+  } finally {
+    view.unmount();
+  }
+});
+
+test('Changes UI: 「引用到草稿」 prefers selected diff lines inside diff container', async () => {
+  const quoted = [];
+  const client = createHeadlessClient({
+    files: [{ id: 'f1', path: 'src/utils.js', display: 'src/utils.js', status: 'modified', added: 2, deleted: 1 }],
+    diffs: { f1: { kind: 'text', hunks: [{ oldStart: 10, newStart: 10, lines: ['-oldLine()', '+newLine()'] }] } },
+    sessionInput: {
+      insertQuote(text) { quoted.push(text); return true; },
+      focus() {},
+    },
+    getSelection: () => ({
+      isCollapsed: false,
+      rangeCount: 1,
+      getRangeAt: () => ({ commonAncestorContainer: { inDiff: true } }),
+      toString: () => '+newLine()',
+    }),
+  });
+  const view = await client.renderTab({ sessionId: 'session:sel' });
+  try {
+    view.findAll(node => node.type === 'button' && node.props?.className === 'jc-file-toggle')[0].props.onClick();
+    await view.rerender();
+    const quoteButton = view.findAll(node => node.type === 'button' && node.props?.['aria-label'] === '引用到草稿')[0];
+    quoteButton.props.onMouseDown();
+    await quoteButton.props.onClick();
+    await view.rerender();
+
+    assert.equal(quoted.length, 1);
+    assert.match(quoted[0], /选中片段/);
+    assert.match(quoted[0], /```diff\n\+newLine\(\)\n```/);
+  } finally {
+    view.unmount();
+  }
+});
+
+test('Changes UI: 「引用到草稿」 uses the scoped DSH text fallback and handles unsupported or rejected insertions', async () => {
+  const file = { id: 'f1', path: 'README.md', display: 'README.md', status: 'modified', added: 1, deleted: 0 };
+
+  // The older session facade exposes state and focus. Text insertion is a scoped event.
+  const fallbackTexts = [];
+  let fallbackFocus = 0;
+  const fallbackClient = createHeadlessClient({
+    files: [file],
+    sessionInput: {
+      state: { getSnapshot: () => ({ phase: 'plain', draft: 'before [chip]', draftRev: 7, occurrences: [{ length: 6 }] }) },
+      focus() { fallbackFocus++; },
+    },
+    insertScopedText(sessionId, { text, span }) {
+      assert.equal(sessionId, 'session:fallback');
+      assert.deepEqual({ ...span }, { start: 8, end: 8, draftRev: 7 });
+      fallbackTexts.push(text);
+      return true;
+    },
+  });
+  const fallbackView = await fallbackClient.renderTab({ sessionId: 'session:fallback' });
+  try {
+    fallbackView.findAll(node => node.type === 'button' && node.props?.className === 'jc-file-toggle')[0].props.onClick();
+    await fallbackView.rerender();
+    await fallbackView.findAll(node => node.type === 'button' && node.props?.['aria-label'] === '引用到草稿')[0].props.onClick();
+    await fallbackView.rerender();
+    assert.equal(fallbackTexts.length, 1);
+    assert.equal(fallbackFocus, 1);
+    assert.match(fallbackTexts[0], /^\n\n.*README\.md/);
+  } finally {
+    fallbackView.unmount();
+  }
+
+  // 2) Graceful inline hint when neither insertQuote nor insertText exists
+  const unsupportedClient = createHeadlessClient({ files: [file], sessionInput: {} });
+  const unsupportedView = await unsupportedClient.renderTab({ sessionId: 'session:unsupported' });
+  try {
+    unsupportedView.findAll(node => node.type === 'button' && node.props?.className === 'jc-file-toggle')[0].props.onClick();
+    await unsupportedView.rerender();
+    await unsupportedView.findAll(node => node.type === 'button' && node.props?.['aria-label'] === '引用到草稿')[0].props.onClick();
+    await unsupportedView.rerender();
+    assert.match(unsupportedView.text(), /当前客户端版本不支持引用到草稿/);
+  } finally {
+    unsupportedView.unmount();
+  }
+
+  // 3) Graceful inline hint when insertQuote returns false (does not focus)
+  let rejectedFocus = 0;
+  const rejectedClient = createHeadlessClient({
+    files: [file],
+    sessionInput: { insertQuote: () => false, focus() { rejectedFocus++; } },
+  });
+  const rejectedView = await rejectedClient.renderTab({ sessionId: 'session:rejected' });
+  try {
+    rejectedView.findAll(node => node.type === 'button' && node.props?.className === 'jc-file-toggle')[0].props.onClick();
+    await rejectedView.rerender();
+    await rejectedView.findAll(node => node.type === 'button' && node.props?.['aria-label'] === '引用到草稿')[0].props.onClick();
+    await rejectedView.rerender();
+    assert.equal(rejectedFocus, 0);
+    assert.match(rejectedView.text(), /当前输入框暂不支持插入引用/);
+  } finally {
+    rejectedView.unmount();
+  }
+});
+
+async function quoteFromFileMenu(view, display, afterMouseDown = () => {}) {
+  const trigger = view.findAll(node => node.props?.['aria-label'] === display + ' 的更多操作' && node.type === 'button')[0];
+  trigger.props.onMouseDown();
+  afterMouseDown();
+  trigger.props.onClick({ detail: 1 });
+  await view.rerender();
+  return view.findAll(node => node.props?.role === 'menuitem' && node.props.children.includes('引用到草稿'))[0].props.onClick();
+}
+
+test('Changes UI: file menu quotes selected lines, reuses a loaded diff and fetches an unopened diff', async () => {
+  const file = { id: 'f1', path: 'README.md', display: 'README.md', status: 'modified', added: 1, deleted: 1 };
+  const quoted = [];
+  let selection = null;
+  const client = createHeadlessClient({
+    files: [file], getSelection: () => selection,
+    sessionInput: { insertQuote(text) { quoted.push(text); return true; } },
+  });
+  const view = await client.renderTab({ sessionId: 'session:menu' });
+  const menuQuote = afterMouseDown => quoteFromFileMenu(view, file.display, afterMouseDown);
+  try {
+    await menuQuote();
+    assert.match(quoted[0], /@@ -1 \+1 @@\n-old\n\+new/);
+    assert.equal(client.fetches.find(request => request.action === 'diff').revision, '1');
+    await view.rerender();
+    view.findAll(node => node.props?.className === 'jc-file-toggle')[0].props.onClick();
+    await view.rerender();
+    const loadedReads = client.fetches.filter(request => request.action === 'diff').length;
+    await menuQuote();
+    assert.equal(quoted[1], quoted[0]);
+    assert.equal(client.fetches.filter(request => request.action === 'diff').length, loadedReads);
+
+    await view.rerender();
+    selection = {
+      isCollapsed: false, rangeCount: 1, getRangeAt: () => ({ commonAncestorContainer: { inDiff: true } }),
+      toString: () => '+selected',
+    };
+    await menuQuote(() => { selection = null; });
+    assert.match(quoted[2], /选中片段.*\n```diff\n\+selected/);
+    assert.equal(client.fetches.filter(request => request.action === 'diff').length, loadedReads);
+  } finally {
+    view.unmount();
+  }
+});
+
+test('Changes UI: an unopened diff may not overwrite a draft edited while the diff loads', async () => {
+  const file = { id: 'f1', path: 'file.txt', display: 'file.txt', status: 'modified', added: 1, deleted: 1 };
+  const readStarted = deferred(), diff = deferred();
+  let draftRev = 1, insertions = 0;
+  const client = createHeadlessClient({
+    files: [file],
+    diffs: { f1: () => { readStarted.resolve(); return diff.promise; } },
+    sessionInput: {
+      state: { getSnapshot: () => ({ draftRev }) },
+      insertQuote() { insertions++; return true; },
+    },
+  });
+  const view = await client.renderTab({ sessionId: 'session:async' });
+  try {
+    const pending = quoteFromFileMenu(view, file.display);
+    await readStarted.promise;
+    draftRev++;
+    diff.resolve({ kind: 'text', hunks: [{ oldStart: 1, newStart: 1, lines: ['-old', '+new'] }] });
+    await pending;
+    await view.rerender();
+    assert.equal(insertions, 0);
+    assert.match(view.text(), /草稿已改变，请重新引用/);
+  } finally {
+    view.unmount();
   }
 });
 

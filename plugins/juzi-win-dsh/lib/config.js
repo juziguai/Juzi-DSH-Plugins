@@ -1,7 +1,7 @@
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 
-function resolvePython(config) {
+export function resolvePython(config = {}) {
   if (config.python !== undefined) {
     if (typeof config.python !== 'string' || !config.python.trim()) {
       throw new TypeError('juzi-win-dsh: python must be a non-empty executable path');
@@ -13,7 +13,7 @@ function resolvePython(config) {
   return 'python';
 }
 
-function resolveConfirmMode(config) {
+export function resolveConfirmMode(config = {}) {
   const mode = config.confirmMode ?? 'always';
   if (!['always', 'allowlist', 'off'].includes(mode)) {
     throw new TypeError('juzi-win-dsh: confirmMode must be always, allowlist or off');
@@ -21,7 +21,7 @@ function resolveConfirmMode(config) {
   return mode;
 }
 
-function resolveAllowlist(config) {
+export function resolveAllowlist(config = {}) {
   const allowlist = config.allowlist ?? [];
   if (!Array.isArray(allowlist) || allowlist.some(item => typeof item !== 'string' || !item.trim())) {
     throw new TypeError('juzi-win-dsh: allowlist must be an array of non-empty process names');

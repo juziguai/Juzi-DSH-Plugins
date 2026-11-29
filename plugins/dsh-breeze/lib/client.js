@@ -73,7 +73,11 @@ window.__ModuleLoader__.load({
       html[data-ds-dark-theme] .jbx-dock,
       body[data-ds-dark-theme] .jbx-dock,
       html[data-ds-dark-theme] .jbx-act-btn,
-      body[data-ds-dark-theme] .jbx-act-btn{
+      body[data-ds-dark-theme] .jbx-act-btn,
+      html[data-ds-dark-theme] .jbx-trigger-wrap,
+      body[data-ds-dark-theme] .jbx-trigger-wrap,
+      html[data-ds-dark-theme] .jbx-cfg-card,
+      body[data-ds-dark-theme] .jbx-cfg-card{
         --jbx-text:var(--dsw-alias-label-primary,#e6e8ee);
         --jbx-muted:var(--dsw-alias-label-secondary,#8f95a3);
         --jbx-line:var(--dsw-alias-border-l2,#2c3039);
@@ -165,6 +169,14 @@ window.__ModuleLoader__.load({
         border-color:color-mix(in srgb,var(--jbx-accent) 40%,transparent);
         background:color-mix(in srgb,var(--jbx-accent) 10%,transparent);
       }
+      @keyframes jbx-dock-in{
+        from{opacity:0;transform:translateY(4px)}
+        to{opacity:1;transform:translateY(0)}
+      }
+      @keyframes jbx-dot-pulse{
+        0%,100%{transform:scale(1);opacity:1}
+        50%{transform:scale(1.25);opacity:.72}
+      }
       .jbx-dock{
         --jbx-text:var(--dsw-alias-label-primary,#1f2329);
         --jbx-muted:var(--dsw-alias-label-secondary,#7a808d);
@@ -172,6 +184,8 @@ window.__ModuleLoader__.load({
         --jbx-bg:var(--dsw-alias-bg-layer-1,#ffffff);
         --jbx-sub:var(--dsw-alias-bg-layer-2,#f7f8fa);
         --jbx-accent:var(--dsw-alias-brand-primary,#3c70d9);
+        --jbx-good:#129a50;
+        --jbx-bad:#d83931;
         width:calc(100% - (2 * var(--dsh-composer-side-clearance,0px)) - (2 * var(--dsh-composer-dock-inset,0px)));
         max-width:calc(var(--dsh-composer-card-max-width,100%) - (2 * var(--dsh-composer-dock-inset,0px)));
         box-sizing:border-box;
@@ -179,7 +193,7 @@ window.__ModuleLoader__.load({
         align-items:center;
         gap:8px;
         flex-wrap:wrap;
-        padding:4px 10px;
+        padding:5px 10px;
         margin:0 auto 6px;
         border-radius:10px;
         border:1px solid var(--jbx-line);
@@ -187,6 +201,25 @@ window.__ModuleLoader__.load({
         color:var(--jbx-text);
         font-size:12px;
         line-height:1.4;
+        animation:jbx-dock-in .16s ease-out;
+      }
+      .jbx-dock[data-error=true]{
+        border-color:color-mix(in srgb,var(--jbx-bad) 42%,transparent);
+        background:color-mix(in srgb,var(--jbx-bad) 7%,var(--jbx-sub));
+      }
+      .jbx-dock-status{
+        display:inline-flex;
+        align-items:center;
+        gap:6px;
+        min-width:0;
+        flex:1;
+      }
+      .jbx-dock-text{
+        min-width:0;
+        overflow:hidden;
+        text-overflow:ellipsis;
+        white-space:nowrap;
+        color:var(--jbx-text);
       }
       .jbx-dock-badge{
         display:inline-flex;
@@ -198,9 +231,10 @@ window.__ModuleLoader__.load({
         background:var(--jbx-bg);
         color:var(--jbx-text);
         font:inherit;
-        font-size:12px;
+        font-size:11.5px;
         font-weight:500;
         cursor:pointer;
+        white-space:nowrap;
       }
       .jbx-dock-badge:hover{
         border-color:var(--jbx-accent);
@@ -218,6 +252,7 @@ window.__ModuleLoader__.load({
         font:inherit;
         font-size:11.5px;
         cursor:pointer;
+        white-space:nowrap;
       }
       .jbx-dock-pill:hover{
         color:var(--jbx-text);
@@ -240,6 +275,293 @@ window.__ModuleLoader__.load({
         font-size:11.5px;
         font-weight:500;
         cursor:pointer;
+        white-space:nowrap;
+      }
+
+      /* Composer Right Trigger & Quick Popover */
+      .jbx-trigger-wrap{
+        --jbx-text:var(--dsw-alias-label-primary,#1f2329);
+        --jbx-muted:var(--dsw-alias-label-secondary,#7a808d);
+        --jbx-line:var(--dsw-alias-border-l2,#e5e7ec);
+        --jbx-bg:var(--dsw-alias-bg-layer-1,#ffffff);
+        --jbx-sub:var(--dsw-alias-bg-layer-2,#f7f8fa);
+        --jbx-accent:var(--dsw-alias-brand-primary,#3c70d9);
+        --jbx-good:#129a50;
+        --jbx-bad:#d83931;
+        position:relative;
+        display:inline-flex;
+        align-items:center;
+      }
+      .jbx-trigger-btn{
+        position:relative;
+        display:inline-flex;
+        align-items:center;
+        justify-content:center;
+        width:28px;
+        height:28px;
+        padding:0;
+        border-radius:8px;
+        border:1px solid transparent;
+        background:transparent;
+        color:var(--jbx-muted);
+        cursor:pointer;
+        transition:background .12s,color .12s,border-color .12s;
+      }
+      .jbx-trigger-btn:hover{
+        color:var(--jbx-text);
+        background:var(--dsw-alias-bg-hover,color-mix(in srgb,var(--jbx-text) 7%,transparent));
+      }
+      .jbx-trigger-btn[data-active=true]{
+        color:var(--jbx-accent);
+        background:color-mix(in srgb,var(--jbx-accent) 10%,transparent);
+      }
+      .jbx-trigger-btn[data-open=true]{
+        color:var(--jbx-text);
+        border-color:var(--jbx-line);
+        background:var(--dsw-alias-bg-hover,color-mix(in srgb,var(--jbx-text) 9%,transparent));
+      }
+      .jbx-trigger-dot{
+        position:absolute;
+        top:4px;
+        right:4px;
+        width:6px;
+        height:6px;
+        border-radius:999px;
+        background:var(--jbx-accent);
+        box-shadow:0 0 0 1.5px var(--jbx-bg);
+      }
+      .jbx-trigger-dot[data-playing=true]{
+        background:var(--jbx-good);
+        animation:jbx-dot-pulse 1.4s ease-in-out infinite;
+      }
+      .jbx-trigger-dot[data-error=true]{
+        background:var(--jbx-bad);
+      }
+      .jbx-popover{
+        position:absolute;
+        right:0;
+        bottom:calc(100% + 8px);
+        z-index:60;
+        width:276px;
+        max-width:min(300px,calc(100vw - 24px));
+        padding:12px;
+        border-radius:12px;
+        border:1px solid var(--jbx-line);
+        background:var(--jbx-bg);
+        color:var(--jbx-text);
+        box-shadow:0 12px 32px rgba(0,0,0,.16);
+        display:flex;
+        flex-direction:column;
+        gap:10px;
+        font-size:12.5px;
+        line-height:1.45;
+        box-sizing:border-box;
+      }
+      .jbx-popover *{box-sizing:border-box}
+      .jbx-pop-head{
+        display:flex;
+        align-items:center;
+        justify-content:space-between;
+        gap:8px;
+        font-weight:600;
+        font-size:13px;
+      }
+      .jbx-pop-row{
+        display:flex;
+        align-items:center;
+        justify-content:space-between;
+        gap:8px;
+      }
+      .jbx-pop-label{
+        color:var(--jbx-muted);
+        font-size:12px;
+      }
+      .jbx-pop-seg{
+        display:inline-flex;
+        align-items:center;
+        gap:4px;
+      }
+      .jbx-pop-voices{
+        display:flex;
+        flex-wrap:wrap;
+        gap:5px;
+      }
+      .jbx-pop-select{
+        width:100%;
+        font:inherit;
+        font-size:12px;
+        color:var(--jbx-text);
+        background:var(--jbx-sub);
+        border:1px solid var(--jbx-line);
+        border-radius:8px;
+        padding:5px 8px;
+        outline:none;
+      }
+      .jbx-pop-select:focus{border-color:var(--jbx-accent)}
+      .jbx-pop-foot{
+        display:flex;
+        align-items:center;
+        gap:6px;
+        padding-top:8px;
+        border-top:1px solid var(--jbx-line);
+      }
+      .jbx-pop-action{
+        flex:1;
+        font:inherit;
+        font-size:12px;
+        color:var(--jbx-text);
+        background:var(--jbx-sub);
+        border:1px solid var(--jbx-line);
+        border-radius:8px;
+        padding:5px 10px;
+        cursor:pointer;
+        text-align:center;
+        transition:background .12s,border-color .12s,color .12s;
+      }
+      .jbx-pop-action:hover{
+        border-color:var(--jbx-accent);
+        color:var(--jbx-accent);
+      }
+      .jbx-pop-action[data-danger=true]{
+        color:var(--jbx-bad);
+        border-color:color-mix(in srgb,var(--jbx-bad) 36%,transparent);
+        background:color-mix(in srgb,var(--jbx-bad) 8%,transparent);
+      }
+
+      /* Plugin Manager Native Config Card (plugins.bundle.config) */
+      .jbx-cfg-card{
+        --jbx-text:var(--dsw-alias-label-primary,#1f2329);
+        --jbx-muted:var(--dsw-alias-label-secondary,#7a808d);
+        --jbx-line:var(--dsw-alias-border-l2,#e5e7ec);
+        --jbx-bg:var(--dsw-alias-bg-layer-1,#ffffff);
+        --jbx-sub:var(--dsw-alias-bg-layer-2,#f7f8fa);
+        --jbx-accent:var(--dsw-alias-brand-primary,#3c70d9);
+        --jbx-good:#129a50;
+        --jbx-warn:#c87d16;
+        --jbx-bad:#d83931;
+        color:var(--jbx-text);
+        font-family:inherit;
+        font-size:13px;
+        line-height:1.5;
+        border:1px solid var(--jbx-line);
+        border-radius:12px;
+        padding:16px 18px;
+        background:var(--jbx-bg);
+        display:flex;
+        flex-direction:column;
+        gap:12px;
+        box-sizing:border-box;
+      }
+      .jbx-cfg-card *{box-sizing:border-box}
+      .jbx-cfg-head{
+        display:flex;
+        align-items:center;
+        justify-content:space-between;
+        gap:10px;
+        flex-wrap:wrap;
+      }
+      .jbx-cfg-title{
+        display:inline-flex;
+        align-items:center;
+        gap:7px;
+        font-size:14px;
+        font-weight:600;
+      }
+      .jbx-cfg-chips{
+        display:flex;
+        align-items:center;
+        flex-wrap:wrap;
+        gap:6px;
+      }
+      .jbx-cfg-grid{
+        display:grid;
+        grid-template-columns:repeat(auto-fit,minmax(210px,1fr));
+        gap:10px;
+      }
+      .jbx-cfg-item{
+        display:flex;
+        align-items:center;
+        justify-content:space-between;
+        gap:10px;
+        padding:10px 12px;
+        border-radius:10px;
+        border:1px solid var(--jbx-line);
+        background:var(--jbx-sub);
+      }
+      .jbx-cfg-item-col{
+        display:flex;
+        flex-direction:column;
+        gap:6px;
+        padding:10px 12px;
+        border-radius:10px;
+        border:1px solid var(--jbx-line);
+        background:var(--jbx-sub);
+      }
+      .jbx-cfg-label{font-size:13px;font-weight:500;color:var(--jbx-text)}
+      .jbx-cfg-sub{font-size:11.5px;color:var(--jbx-muted)}
+      .jbx-cfg-select{
+        width:100%;
+        font:inherit;
+        font-size:12.5px;
+        color:var(--jbx-text);
+        background:var(--jbx-bg);
+        border:1px solid var(--jbx-line);
+        border-radius:8px;
+        padding:6px 10px;
+        outline:none;
+      }
+      .jbx-cfg-select:focus{border-color:var(--jbx-accent)}
+      .jbx-cfg-btn{
+        font:inherit;
+        font-size:12.5px;
+        color:var(--jbx-text);
+        border:1px solid var(--jbx-line);
+        background:var(--jbx-bg);
+        border-radius:8px;
+        padding:5px 12px;
+        min-height:30px;
+        cursor:pointer;
+        display:inline-flex;
+        align-items:center;
+        gap:5px;
+        transition:background .12s,border-color .12s,color .12s;
+      }
+      .jbx-cfg-btn:hover:not(:disabled){
+        background:color-mix(in srgb,var(--jbx-text) 6%,transparent);
+      }
+      .jbx-cfg-btn:disabled{opacity:.45;cursor:default}
+      .jbx-cfg-btn[data-active=true]{
+        color:var(--jbx-accent);
+        border-color:color-mix(in srgb,var(--jbx-accent) 55%,transparent);
+        background:color-mix(in srgb,var(--jbx-accent) 10%,transparent);
+        font-weight:500;
+      }
+      .jbx-cfg-btn[data-primary=true]{
+        background:var(--jbx-text);
+        color:var(--jbx-bg);
+        border-color:var(--jbx-text);
+        font-weight:500;
+      }
+      .jbx-cfg-btn[data-primary=true]:hover:not(:disabled){opacity:.9}
+      .jbx-cfg-foot{
+        display:flex;
+        align-items:center;
+        justify-content:flex-end;
+        gap:8px;
+        flex-wrap:wrap;
+        padding-top:4px;
+      }
+      .jbx-cfg-note{
+        font-size:12px;
+        border-radius:8px;
+        padding:7px 10px;
+        border:1px solid color-mix(in srgb,var(--jbx-good) 32%,transparent);
+        background:color-mix(in srgb,var(--jbx-good) 8%,transparent);
+        color:var(--jbx-text);
+      }
+      .jbx-cfg-note[data-error=true]{
+        border-color:color-mix(in srgb,var(--jbx-bad) 36%,transparent);
+        background:color-mix(in srgb,var(--jbx-bad) 9%,transparent);
       }
     `;
 
@@ -289,7 +611,9 @@ window.__ModuleLoader__.load({
       }).then(async response => {
         const value = await response.json().catch(() => null);
         if (!response.ok || (value && value.ok === false)) {
-          throw Error((value && value.error) || '请求失败 (' + response.status + ')');
+          const error = Error((value && value.error) || '请求失败 (' + response.status + ')');
+          error.status = response.status;
+          throw error;
         }
         return value;
       });
@@ -848,6 +1172,12 @@ window.__ModuleLoader__.load({
 
     const voiceStore = (() => {
       const listeners = new Set();
+      const preferenceKeys = [
+        'defaultVoiceId', 'defaultVoiceName', 'defaultInstruction', 'emotionPreset',
+        'speed', 'autoRead', 'readMode', 'companionEnabled', 'mealReminder', 'autoCheckin',
+      ];
+      let saveQueue = Promise.resolve();
+      let configRevision = 0;
       const cachedRaw = lsGet('juzi.breeze.statusCache', null);
       const cachedNorm = cachedRaw ? normalizeStatus(cachedRaw, []) : null;
       let snapshot = {
@@ -884,6 +1214,7 @@ window.__ModuleLoader__.load({
       };
 
       async function refresh(force = false) {
+        const revision = configRevision;
         const raw = await api('status', force ? { force: '1' } : {});
         const norm = normalizeStatus(raw, snapshot.voices);
         let voices = norm.voices;
@@ -901,6 +1232,11 @@ window.__ModuleLoader__.load({
             /* ignore voices fallback error */
           }
         }
+        if (revision !== configRevision) {
+          for (const key of preferenceKeys) norm.config[key] = snapshot.config[key];
+          norm.voiceId = norm.config.defaultVoiceId;
+          norm.autoCheckin = norm.config.autoCheckin;
+        }
         lsSet('juzi.breeze.statusCache', norm);
         snapshot = {
           status: norm,
@@ -912,51 +1248,37 @@ window.__ModuleLoader__.load({
         return norm;
       }
 
-      async function updateConfig(patch) {
-        const nextConfig = { ...snapshot.config, ...patch };
-        if (patch.defaultVoiceId && !patch.defaultVoiceName) {
-          const found = snapshot.voices.find(v => v.id === patch.defaultVoiceId);
-          if (found) nextConfig.defaultVoiceName = found.name;
-        }
-        for (const k of [
-          'defaultVoiceId',
-          'defaultVoiceName',
-          'defaultInstruction',
-          'emotionPreset',
-          'speed',
-          'autoRead',
-          'readMode',
-          'companionEnabled',
-          'mealReminder',
-        ]) {
-          if (nextConfig[k] !== undefined) lsSet('juzi.breeze.' + k, nextConfig[k]);
-        }
-        snapshot = {
-          ...snapshot,
-          config: nextConfig,
-          status: snapshot.status
-            ? {
-                ...snapshot.status,
-                voiceId: nextConfig.defaultVoiceId,
-                autoCheckin: nextConfig.autoCheckin,
-                config: nextConfig,
-              }
-            : null,
-        };
-        emit();
-
-        const payload = { ...patch };
-        if (patch.defaultVoiceId) payload.voiceId = patch.defaultVoiceId;
-        try {
-          await api('config', payload, true);
-        } catch {
-          try {
-            await api('settings', payload, true);
-          } catch {
-            /* ignore backend config fallback error */
+      function updateConfig(patch) {
+        const save = saveQueue.then(async () => {
+          const payload = { ...patch };
+          if (patch.defaultVoiceId) {
+            payload.voiceId = patch.defaultVoiceId;
+            const voice = snapshot.voices.find(v => v.id === patch.defaultVoiceId);
+            if (!payload.defaultVoiceName && voice) payload.defaultVoiceName = voice.name;
           }
-        }
-        return nextConfig;
+          let saved;
+          try {
+            saved = await api('config', payload, true);
+          } catch (error) {
+            if (error.status !== 404 && error.status !== 405) throw error;
+            saved = await api('settings', payload, true);
+          }
+          const nextConfig = { ...snapshot.config };
+          for (const key of preferenceKeys) {
+            if (payload[key] === undefined) continue;
+            nextConfig[key] = saved?.config?.[key] ?? saved?.[key] ?? payload[key];
+            if (key !== 'autoCheckin') lsSet('juzi.breeze.' + key, nextConfig[key]);
+          }
+          configRevision++;
+          const status = snapshot.status
+            ? { ...snapshot.status, voiceId: nextConfig.defaultVoiceId, autoCheckin: nextConfig.autoCheckin, config: nextConfig }
+            : null;
+          if (status) lsSet('juzi.breeze.statusCache', status);
+          snapshot = { ...snapshot, config: nextConfig, status };
+          emit();
+        });
+        saveQueue = save.catch(() => {});
+        return save;
       }
 
       return {
@@ -1019,9 +1341,50 @@ window.__ModuleLoader__.load({
             a.load();
           } catch {}
         }
-        if (state.status !== 'idle' || state.targetId !== null) {
-          setState({ status: 'idle', targetId: null, label: '' });
+        if (state.status !== 'idle' || state.targetId !== null || state.error !== null) {
+          setState({ status: 'idle', targetId: null, label: '', error: null });
         }
+      }
+
+      function pause() {
+        if (state.status !== 'playing') return;
+        const a = getAudio();
+        if (a) {
+          try {
+            a.pause();
+          } catch {}
+        }
+        setState({ status: 'paused' });
+      }
+
+      function resume() {
+        if (state.status !== 'paused') return;
+        const a = getAudio();
+        if (!a) {
+          stop();
+          return;
+        }
+        const token = runToken;
+        setState({ status: 'playing', error: null });
+        Promise.resolve(a.play()).catch(err => {
+          if (token === runToken) {
+            setState({
+              status: 'idle',
+              targetId: null,
+              label: '',
+              error: (err && err.message) || '音频恢复播放失败',
+            });
+          }
+        });
+      }
+
+      function togglePause() {
+        if (state.status === 'playing') pause();
+        else if (state.status === 'paused') resume();
+      }
+
+      function clearError() {
+        if (state.error) setState({ error: null });
       }
 
       function playElementUrl(url, fallbackUrl, token) {
@@ -1199,7 +1562,7 @@ window.__ModuleLoader__.load({
         const key = messageId || 'reply-latest';
         if (
           state.targetId === key &&
-          (state.status === 'playing' || state.status === 'loading')
+          (state.status === 'playing' || state.status === 'loading' || state.status === 'paused')
         ) {
           stop();
           return;
@@ -1231,6 +1594,10 @@ window.__ModuleLoader__.load({
           return () => listeners.delete(fn);
         },
         stop,
+        pause,
+        resume,
+        togglePause,
+        clearError,
         playUrl,
         speakText,
         toggleReply,
@@ -1394,24 +1761,25 @@ window.__ModuleLoader__.load({
       return null;
     }
 
-    function Icon({ size = 18 }) {
+    function Icon({ size = 18, active = false } = {}) {
       return h(
         'svg',
         {
           width: size,
           height: size,
           viewBox: '0 0 24 24',
-          fill: 'none',
+          fill: active ? 'color-mix(in srgb, currentColor 14%, transparent)' : 'none',
           stroke: 'currentColor',
-          strokeWidth: 1.6,
+          strokeWidth: active ? 1.9 : 1.6,
           strokeLinecap: 'round',
           strokeLinejoin: 'round',
+          'data-active': active ? 'true' : undefined,
           'aria-hidden': true,
         },
         h('path', {
           d: 'M12 3c4.4 0 8 3.4 8 7.6 0 4.6-3.9 8.4-8.6 8.4-1.3 0-2.5-.3-3.6-.8L4 20l1.5-3.7C4.6 15 4 13.4 4 11.6 4 7.4 7.6 3 12 3Z',
         }),
-        h('circle', { cx: 9.4, cy: 10.2, r: 1 }),
+        h('circle', { cx: 9.4, cy: 10.2, r: 1, fill: active ? 'currentColor' : 'none' }),
         h('path', { d: 'M13 14.4c1.2.9 2.6.9 3.8 0' }),
       );
     }
@@ -1451,6 +1819,10 @@ window.__ModuleLoader__.load({
         try {
           const layout =
             ctx.layout || (typeof ctx.get === 'function' ? ctx.get('layout') : null);
+          if (layout && typeof layout.openPanel === 'function') {
+            layout.openPanel(ID);
+            return;
+          }
           if (layout && typeof layout.selectPanel === 'function') {
             layout.selectPanel(ID);
             return;
@@ -1461,6 +1833,77 @@ window.__ModuleLoader__.load({
         } catch {
           /* ignore layout navigation error */
         }
+      }
+
+      function resolveVoiceLabel(voices, cfg) {
+        const matched = voices.find(v => v.id === cfg.defaultVoiceId);
+        return (
+          (matched && matched.name) ||
+          cfg.defaultVoiceName ||
+          cfg.defaultVoiceId ||
+          '默认音色'
+        );
+      }
+
+      function pickQuickVoices(voices, defaultVoiceId, limit = 4) {
+        if (!Array.isArray(voices) || !voices.length) return [];
+        const picked = [];
+        const seen = new Set();
+        const push = v => {
+          if (!v || !v.id || seen.has(v.id) || picked.length >= limit) return;
+          seen.add(v.id);
+          picked.push(v);
+        };
+        push(voices.find(v => v.id === defaultVoiceId));
+        voices.filter(v => !isPublicVoice(v)).forEach(push);
+        voices.forEach(push);
+        return picked;
+      }
+
+      function describeApiBadge(data) {
+        if (!data) return { text: 'API 读取中…', tone: 'muted' };
+        if (data.error) return { text: 'API 异常', tone: 'bad' };
+        if (data.configured) {
+          return {
+            text: `API 已连接${data.apiKeyMasked ? ' · ' + data.apiKeyMasked : ''}`,
+            tone: 'ok',
+          };
+        }
+        return { text: '未配置 API Key', tone: 'warn' };
+      }
+
+      function describeCookieBadge(data) {
+        if (!data) return { text: 'Cookie 读取中…', tone: 'muted' };
+        const expDays = daysUntil(data.authExpiresAt);
+        if (expDays !== null && expDays < 0) {
+          return { text: 'Cookie 已过期', tone: 'bad' };
+        }
+        if (expDays !== null && expDays <= 3) {
+          return { text: `Cookie 剩 ${expDays} 天`, tone: 'warn' };
+        }
+        if (data.cookieSyncAt) {
+          return { text: 'Cookie 已同步 ' + fmtReset(data.cookieSyncAt), tone: 'ok' };
+        }
+        if (data.authExported) {
+          return { text: `Cookie 已就绪 (${data.cookieCount || 0})`, tone: 'ok' };
+        }
+        return { text: 'Cookie 未同步', tone: 'muted' };
+      }
+
+      function describeCheckinBadge(data) {
+        if (!data) return { text: '今日签到未知', tone: 'muted' };
+        if (data.dailyClaim) {
+          if (data.dailyClaim.claimedToday) {
+            return { text: '今日已签到', tone: 'ok' };
+          }
+          if (data.dailyClaim.available) {
+            const amt = data.dailyClaim.amount ? ` +${data.dailyClaim.amount}` : '';
+            return { text: `今日可签到${amt}`, tone: 'ok' };
+          }
+          return { text: '今日暂不可领', tone: 'muted' };
+        }
+        if (data.cookieError) return { text: '签到需更新 Cookie', tone: 'warn' };
+        return { text: '今日签到未知', tone: 'muted' };
       }
 
       /* -------- Package A1: Per-Reply Action Button & Auto-Read Watcher -------- */
@@ -1528,7 +1971,7 @@ window.__ModuleLoader__.load({
         const key = messageId || 'reply-latest';
         const isCurrent = pState.targetId === key;
         const isLoading = isCurrent && pState.status === 'loading';
-        const isPlaying = isCurrent && pState.status === 'playing';
+        const isPlaying = isCurrent && (pState.status === 'playing' || pState.status === 'paused');
         const label = isLoading ? '合成中...' : isPlaying ? '停止朗读' : '大肥鱼朗读';
 
         const onClick = e => {
@@ -1555,11 +1998,181 @@ window.__ModuleLoader__.load({
         );
       }
 
-      /* -------- Package A2: Composer Voice Bar -------- */
-      function ComposerVoiceBar() {
+      function chipAttrs(tone) {
+        return {
+          'data-ok': tone === 'ok' || undefined,
+          'data-warn': tone === 'warn' || undefined,
+          'data-bad': tone === 'bad' || undefined,
+        };
+      }
+
+      function playerStatusLabel(status, autoRead) {
+        if (status === 'loading') return '合成中';
+        if (status === 'playing') return '朗读中';
+        if (status === 'paused') return '已暂停';
+        return autoRead ? '自动朗读开' : '待机';
+      }
+
+      function renderQuickVoicePicker(voices, cfg, onSelectVoice) {
+        const quickVoices = pickQuickVoices(voices, cfg.defaultVoiceId, 4);
+        const voiceLabel = resolveVoiceLabel(voices, cfg);
+        return h(
+          'div',
+          { style: { display: 'flex', flexDirection: 'column', gap: 6 } },
+          h('span', { className: 'jbx-pop-label' }, '常用音色'),
+          quickVoices.length
+            ? h(
+                'div',
+                { className: 'jbx-pop-voices' },
+                ...quickVoices.map(v =>
+                  h(
+                    'button',
+                    {
+                      key: v.id,
+                      type: 'button',
+                      className: 'jbx-dock-pill',
+                      'data-on': v.id === cfg.defaultVoiceId,
+                      onClick: () => onSelectVoice(v.id),
+                    },
+                    v.name || v.id,
+                  ),
+                ),
+              )
+            : h('span', { className: 'jbx-muted' }, voiceLabel),
+          voices.length > 4
+            ? h(
+                'select',
+                {
+                  className: 'jbx-pop-select',
+                  'aria-label': '切换默认音色',
+                  value: cfg.defaultVoiceId || '',
+                  onChange: e => onSelectVoice(e.target.value),
+                },
+                ...voices.map(v => h('option', { key: v.id, value: v.id }, v.name || v.id)),
+              )
+            : null,
+        );
+      }
+
+      function renderVoicePopover({
+        voices,
+        cfg,
+        isActive,
+        hasError,
+        statusText,
+        configError,
+        saveConfig,
+        onSelectVoice,
+        onOpenStudio,
+      }) {
+        const stopAction = isActive
+          ? h(
+              'button',
+              {
+                type: 'button',
+                className: 'jbx-pop-action',
+                'data-danger': true,
+                onClick: () => player.stop(),
+              },
+              '停止播放',
+            )
+          : null;
+
+        return h(
+          'div',
+          {
+            className: 'jbx-popover',
+            role: 'dialog',
+            'aria-label': '大肥鱼语音快捷控制',
+            'data-window-drag-exclude': 'true',
+            onClick: e => e.stopPropagation(),
+          },
+          h(
+            'div',
+            { className: 'jbx-pop-head' },
+            h('span', null, '大肥鱼语音'),
+            h(
+              'span',
+              {
+                className: 'jbx-chip',
+                'data-ok': Boolean(isActive || cfg.autoRead) || undefined,
+                'data-bad': Boolean(hasError && !isActive) || undefined,
+              },
+              statusText,
+            ),
+          ),
+          configError ? h('div', { className: 'jbx-cfg-note', 'data-error': true, role: 'alert' }, configError) : null,
+          h(
+            'div',
+            { className: 'jbx-pop-row' },
+            h('span', { className: 'jbx-pop-label' }, '自动朗读'),
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'jbx-dock-pill',
+                'data-on': Boolean(cfg.autoRead),
+                onClick: () => saveConfig({ autoRead: !cfg.autoRead }),
+              },
+              cfg.autoRead ? '已开启' : '已关闭',
+            ),
+          ),
+          h(
+            'div',
+            { className: 'jbx-pop-row' },
+            h('span', { className: 'jbx-pop-label' }, '朗读模式'),
+            h(
+              'div',
+              { className: 'jbx-pop-seg' },
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'jbx-dock-pill',
+                  'data-on': cfg.readMode !== 'full',
+                  onClick: () => saveConfig({ readMode: 'summary' }),
+                },
+                '概要',
+              ),
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'jbx-dock-pill',
+                  'data-on': cfg.readMode === 'full',
+                  onClick: () => saveConfig({ readMode: 'full' }),
+                },
+                '全文',
+              ),
+            ),
+          ),
+          renderQuickVoicePicker(voices, cfg, onSelectVoice),
+          h(
+            'div',
+            { className: 'jbx-pop-foot' },
+            stopAction,
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'jbx-pop-action',
+                onClick: onOpenStudio,
+              },
+              '打开完整语音工作台',
+            ),
+          ),
+        );
+      }
+
+      /* -------- Package A2: Composer Right Trigger & Zero-Idle Playback Dock -------- */
+      function ComposerVoiceTrigger() {
         const store = useVoiceStore();
         const pState = usePlayer();
         const cfg = store.config;
+        const [open, setOpen] = React.useState(false);
+        const [configError, setConfigError] = React.useState(null);
+        const wrapRef = React.useRef(null);
+        const latestSave = React.useRef(0);
 
         React.useEffect(() => {
           if (!store.status) {
@@ -1567,33 +2180,165 @@ window.__ModuleLoader__.load({
           }
         }, []);
 
-        const matchedVoice = store.voices.find(v => v.id === cfg.defaultVoiceId);
-        const voiceLabel =
-          (matchedVoice && matchedVoice.name) ||
-          cfg.defaultVoiceName ||
-          cfg.defaultVoiceId ||
-          '默认音色';
-        const isActive = pState.status === 'playing' || pState.status === 'loading';
+        React.useEffect(() => {
+          if (!open || typeof document === 'undefined') return undefined;
+          const onPointerDown = e => {
+            if (wrapRef.current && !wrapRef.current.contains(e.target)) {
+              setOpen(false);
+            }
+          };
+          const onKeyDown = e => {
+            if (e.key === 'Escape') setOpen(false);
+          };
+          document.addEventListener('mousedown', onPointerDown);
+          document.addEventListener('keydown', onKeyDown);
+          return () => {
+            document.removeEventListener('mousedown', onPointerDown);
+            document.removeEventListener('keydown', onKeyDown);
+          };
+        }, [open]);
+
+        const isActive = pState.status !== 'idle';
+        const hasError = Boolean(pState.error);
+        const showDot = Boolean(cfg.autoRead || isActive || hasError);
+        const voiceLabel = resolveVoiceLabel(store.voices, cfg);
+        const statusText = playerStatusLabel(pState.status, cfg.autoRead);
+
+        const saveConfig = async patch => {
+          const attempt = ++latestSave.current;
+          setConfigError(null);
+          try {
+            await voiceStore.updateConfig(patch);
+          } catch (error) {
+            if (attempt === latestSave.current) setConfigError(error.message);
+          }
+        };
+        const selectVoice = voiceId => {
+          const found = store.voices.find(v => v.id === voiceId);
+          return saveConfig({
+            defaultVoiceId: voiceId,
+            defaultVoiceName: (found && found.name) || '',
+          });
+        };
+
+        const dotEl = showDot
+          ? h('span', {
+              className: 'jbx-trigger-dot',
+              'data-playing': isActive || undefined,
+              'data-error': hasError && !isActive ? 'true' : undefined,
+              'aria-hidden': true,
+            })
+          : null;
+
+        const popoverEl = open
+          ? renderVoicePopover({
+              voices: store.voices,
+              cfg,
+              isActive,
+              hasError,
+              statusText,
+              configError,
+              saveConfig,
+              onSelectVoice: selectVoice,
+              onOpenStudio: () => {
+                setOpen(false);
+                switchToBreezeView();
+              },
+            })
+          : null;
 
         return h(
           'div',
-          { className: 'jbx-dock', 'aria-label': '大肥鱼语音控制栏' },
+          {
+            ref: wrapRef,
+            className: 'jbx-trigger-wrap',
+            'data-window-drag-exclude': 'true',
+          },
           h(
             'button',
             {
               type: 'button',
-              className: 'jbx-dock-badge',
-              onClick: switchToBreezeView,
-              title: '打开大肥鱼语音与账户工作台',
+              className: 'jbx-trigger-btn',
+              'data-active': Boolean(cfg.autoRead || isActive) || undefined,
+              'data-open': open || undefined,
+              'data-window-drag-exclude': 'true',
+              'aria-label': '大肥鱼语音控制',
+              'aria-expanded': open,
+              title: `大肥鱼语音 · ${voiceLabel}${cfg.autoRead ? '（自动朗读开）' : ''}`,
+              onClick: e => {
+                e.stopPropagation();
+                setOpen(prev => !prev);
+              },
             },
-            '🐟 大肥鱼语音',
-            h(
-              'span',
-              { style: { color: 'var(--jbx-muted)', fontWeight: 400 } },
-              '· ' + voiceLabel,
-            ),
+            h(SpeakerIcon, { size: 15 }),
+            dotEl,
           ),
-          h('span', { className: 'jbx-grow' }),
+          popoverEl,
+        );
+      }
+
+      function ComposerVoiceBar() {
+        const store = useVoiceStore();
+        const pState = usePlayer();
+        const cfg = store.config;
+
+        const isLoading = pState.status === 'loading';
+        const isPlaying = pState.status === 'playing';
+        const isPaused = pState.status === 'paused';
+        const hasError = Boolean(pState.error);
+        const isActive = isLoading || isPlaying || isPaused;
+
+        if (!isActive && !hasError) {
+          return null;
+        }
+
+        const voiceLabel = resolveVoiceLabel(store.voices, cfg);
+        const statusPrefix = isLoading
+          ? '合成中'
+          : isPaused
+            ? '已暂停'
+            : isPlaying
+              ? '正在朗读'
+              : '语音异常';
+        const summaryText = !isActive && hasError ? String(pState.error) : pState.label || voiceLabel;
+
+        return h(
+          'div',
+          {
+            className: 'jbx-dock',
+            'data-error': hasError && !isActive ? 'true' : undefined,
+            'data-state': isActive ? pState.status : 'error',
+            'aria-label': '大肥鱼语音播报状态栏',
+          },
+          h(
+            'div',
+            { className: 'jbx-dock-status' },
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'jbx-dock-badge',
+                onClick: switchToBreezeView,
+                title: '打开大肥鱼语音与账户工作台',
+              },
+              h(SpeakerIcon, { size: 12 }),
+              statusPrefix,
+            ),
+            h('span', { className: 'jbx-dock-text', title: summaryText }, summaryText),
+          ),
+          isPlaying || isPaused
+            ? h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'jbx-dock-pill',
+                  'data-on': isPaused,
+                  onClick: () => player.togglePause(),
+                  title: isPaused ? '继续朗读' : '暂停朗读',
+                },
+                isPaused ? '继续' : '暂停',
+              )
+            : null,
           isActive
             ? h(
                 'button',
@@ -1603,33 +2348,225 @@ window.__ModuleLoader__.load({
                   onClick: () => player.stop(),
                   title: '点击立即停止朗读',
                 },
-                pState.status === 'loading' ? '⏳ 合成中 · [停止]' : '🔊 正在朗读 · [停止]',
+                '停止',
               )
-            : null,
+            : h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'jbx-dock-pill',
+                  onClick: () => player.clearError(),
+                  title: '关闭提示',
+                },
+                '关闭',
+              ),
+        );
+      }
+
+      function renderBundleVoiceSelect(voices, cfg, onPatch) {
+        const hasCurrent = !cfg.defaultVoiceId || voices.some(v => v.id === cfg.defaultVoiceId);
+        const options = [];
+        if (!hasCurrent) {
+          options.push(
+            h(
+              'option',
+              { key: '__current__', value: cfg.defaultVoiceId },
+              cfg.defaultVoiceName || cfg.defaultVoiceId,
+            ),
+          );
+        }
+        if (!voices.length && !cfg.defaultVoiceId) {
+          options.push(
+            h('option', { key: '__empty__', value: '' }, '暂无可用音色（请先在工作台配置 API Key）'),
+          );
+        }
+        for (const v of voices) {
+          options.push(h('option', { key: v.id, value: v.id }, v.name || v.id));
+        }
+        return h(
+          'div',
+          { className: 'jbx-cfg-item-col' },
+          h('label', { className: 'jbx-cfg-label', htmlFor: 'jbx-bundle-voice-select' }, '默认音色'),
           h(
-            'button',
+            'select',
             {
-              type: 'button',
-              className: 'jbx-dock-pill',
-              'data-on': Boolean(cfg.autoRead),
-              onClick: () => voiceStore.updateConfig({ autoRead: !cfg.autoRead }),
-              title: '新回复完成后自动用大肥鱼音色朗读',
+              id: 'jbx-bundle-voice-select',
+              className: 'jbx-cfg-select',
+              value: cfg.defaultVoiceId || '',
+              onChange: e => {
+                const voiceId = e.target.value;
+                const found = voices.find(v => v.id === voiceId);
+                onPatch({
+                  defaultVoiceId: voiceId,
+                  defaultVoiceName: (found && found.name) || '',
+                });
+              },
             },
-            `自动朗读: ${cfg.autoRead ? '开' : '关'}`,
+            ...options,
+          ),
+        );
+      }
+
+      /* -------- Native Plugin Manager Config Panel (plugins.bundle.config) -------- */
+      function PluginBundleConfig() {
+        const store = useVoiceStore();
+        const cfg = store.config;
+        const data = store.status;
+        const [busy, setBusy] = React.useState(false);
+        const [feedback, setFeedback] = React.useState(null);
+        const feedbackAttempt = React.useRef(0);
+
+        React.useEffect(() => {
+          if (!store.status) {
+            voiceStore.refresh().catch(() => {});
+          }
+        }, []);
+
+        const balanceText =
+          data && typeof data.balanceNum === 'number' ? data.balanceNum.toFixed(1) : '—';
+        const apiBadge = describeApiBadge(data);
+        const cookieBadge = describeCookieBadge(data);
+        const checkinBadge = describeCheckinBadge(data);
+
+        const refreshNow = async () => {
+          const attempt = ++feedbackAttempt.current;
+          setBusy(true);
+          setFeedback(null);
+          try {
+            await voiceStore.refresh(true);
+            if (attempt === feedbackAttempt.current) setFeedback({ kind: 'ok', text: '状态与音色列表已刷新。' });
+          } catch (e) {
+            if (attempt === feedbackAttempt.current) setFeedback({ kind: 'error', text: e.message || '刷新失败' });
+          } finally {
+            setBusy(false);
+          }
+        };
+
+        const patchConfig = async patch => {
+          const attempt = ++feedbackAttempt.current;
+          setFeedback(null);
+          try {
+            await voiceStore.updateConfig(patch);
+          } catch (e) {
+            if (attempt === feedbackAttempt.current) setFeedback({ kind: 'error', text: e.message || '保存配置失败' });
+          }
+        };
+
+        const feedbackEl = feedback
+          ? h(
+              'div',
+              { className: 'jbx-cfg-note', 'data-error': feedback.kind === 'error' || undefined, role: feedback.kind === 'error' ? 'alert' : 'status' },
+              feedback.text,
+            )
+          : null;
+
+        return h(
+          'section',
+          {
+            className: 'jbx-cfg-card',
+            'aria-label': '大肥鱼语音插件配置',
+            'data-window-drag-exclude': 'true',
+          },
+          h(
+            'div',
+            { className: 'jbx-cfg-head' },
+            h('div', { className: 'jbx-cfg-title' }, h(Icon, { size: 18 }), '大肥鱼语音 · 快捷配置'),
+            h(
+              'div',
+              { className: 'jbx-cfg-chips' },
+              h('span', { className: 'jbx-chip', ...chipAttrs(apiBadge.tone) }, apiBadge.text),
+              h('span', { className: 'jbx-chip' }, `余额 ${balanceText}`),
+              h('span', { className: 'jbx-chip', ...chipAttrs(cookieBadge.tone) }, cookieBadge.text),
+              h(
+                'span',
+                { className: 'jbx-chip', ...chipAttrs(checkinBadge.tone) },
+                checkinBadge.text,
+              ),
+            ),
           ),
           h(
-            'button',
-            {
-              type: 'button',
-              className: 'jbx-dock-pill',
-              'data-on': cfg.readMode === 'full',
-              onClick: () =>
-                voiceStore.updateConfig({
-                  readMode: cfg.readMode === 'summary' ? 'full' : 'summary',
-                }),
-              title: '切换朗读模式：概要（提取前 ~140 字结论）或全文（自动过滤代码块分段朗读）',
-            },
-            `朗读模式: ${cfg.readMode === 'full' ? '全文' : '概要'}`,
+            'div',
+            { className: 'jbx-cfg-grid' },
+            h(
+              'div',
+              { className: 'jbx-cfg-item' },
+              h(
+                'div',
+                null,
+                h('div', { className: 'jbx-cfg-label' }, '自动朗读'),
+                h('div', { className: 'jbx-cfg-sub' }, '新回复完成后自动语音播报'),
+              ),
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'jbx-cfg-btn',
+                  'data-active': Boolean(cfg.autoRead) || undefined,
+                  onClick: () => patchConfig({ autoRead: !cfg.autoRead }),
+                },
+                cfg.autoRead ? '已开启' : '已关闭',
+              ),
+            ),
+            h(
+              'div',
+              { className: 'jbx-cfg-item' },
+              h(
+                'div',
+                null,
+                h('div', { className: 'jbx-cfg-label' }, '朗读模式'),
+                h('div', { className: 'jbx-cfg-sub' }, '概要提取结论 / 全文分段朗读'),
+              ),
+              h(
+                'div',
+                { className: 'jbx-pop-seg' },
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'jbx-cfg-btn',
+                    'data-active': cfg.readMode !== 'full' || undefined,
+                    onClick: () => patchConfig({ readMode: 'summary' }),
+                  },
+                  '概要',
+                ),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'jbx-cfg-btn',
+                    'data-active': cfg.readMode === 'full' || undefined,
+                    onClick: () => patchConfig({ readMode: 'full' }),
+                  },
+                  '全文',
+                ),
+              ),
+            ),
+          ),
+          renderBundleVoiceSelect(store.voices, cfg, patchConfig),
+          feedbackEl,
+          h(
+            'div',
+            { className: 'jbx-cfg-foot' },
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'jbx-cfg-btn',
+                disabled: busy,
+                onClick: refreshNow,
+              },
+              busy ? '刷新中…' : '立即刷新状态',
+            ),
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'jbx-cfg-btn',
+                'data-primary': true,
+                onClick: switchToBreezeView,
+              },
+              '打开完整大肥鱼工作台',
+            ),
           ),
         );
       }
@@ -1655,6 +2592,9 @@ window.__ModuleLoader__.load({
         const [instruction, setInstruction] = React.useState(
           cfg.defaultInstruction || '活泼一点，语速稍快',
         );
+        const [speedDraft, setSpeedDraft] = React.useState(null);
+        const speedSave = React.useRef(null);
+        const displaySpeed = speedDraft ?? (cfg.speed || 1.0);
 
         /* Package B: Voice Workshop states */
         const [workshopTab, setWorkshopTab] = React.useState('library');
@@ -1843,27 +2783,34 @@ window.__ModuleLoader__.load({
             };
           });
 
+        const saveVoicePreference = patch => {
+          setError(null);
+          return voiceStore.updateConfig(patch).catch(e => setError(e.message));
+        };
+
         const selectDefaultVoice = (voiceId, voiceName) => {
           const vObj = voices.find(v => v.id === voiceId);
           const name = voiceName || (vObj && vObj.name) || voiceId;
-          voiceStore
-            .updateConfig({ defaultVoiceId: voiceId, defaultVoiceName: name })
-            .catch(e => setError(e.message));
+          return saveVoicePreference({ defaultVoiceId: voiceId, defaultVoiceName: name });
         };
 
         const selectEmotionPreset = preset => {
           setInstruction(preset.instruction);
-          voiceStore
-            .updateConfig({
-              emotionPreset: preset.id,
-              defaultInstruction: preset.instruction,
-            })
-            .catch(e => setError(e.message));
+          return saveVoicePreference({
+            emotionPreset: preset.id,
+            defaultInstruction: preset.instruction,
+          });
         };
 
         const changeSpeed = val => {
           const speed = Math.min(2.0, Math.max(0.5, Number(val) || 1.0));
-          voiceStore.updateConfig({ speed }).catch(e => setError(e.message));
+          setSpeedDraft(speed);
+          clearTimeout(speedSave.current);
+          const timer = setTimeout(async () => {
+            await saveVoicePreference({ speed });
+            if (speedSave.current === timer) setSpeedDraft(null);
+          }, 200);
+          speedSave.current = timer;
         };
 
         const previewVoiceSample = voiceId => {
@@ -1892,7 +2839,7 @@ window.__ModuleLoader__.load({
               voiceId: cfg.defaultVoiceId,
               instruction: instruction.trim(),
               emotion: cfg.emotionPreset,
-              speed: cfg.speed,
+              speed: displaySpeed,
             });
             if (!clip) return null;
             const dur =
@@ -2500,7 +3447,7 @@ window.__ModuleLoader__.load({
                 min: 0.5,
                 max: 2.0,
                 step: 0.05,
-                value: cfg.speed || 1.0,
+                value: displaySpeed,
                 onChange: e => changeSpeed(e.target.value),
                 'aria-label': '语速调节',
                 style: { width: 160 },
@@ -2508,9 +3455,9 @@ window.__ModuleLoader__.load({
               h(
                 'span',
                 { className: 'jbx-chip jbx-mono' },
-                `${Number(cfg.speed || 1.0).toFixed(2)}x`,
+                `${displaySpeed.toFixed(2)}x${speedDraft === null ? '' : ' · 正在保存'}`,
               ),
-              cfg.speed !== 1.0
+              displaySpeed !== 1.0
                 ? h(
                     'button',
                     {
@@ -2763,7 +3710,7 @@ window.__ModuleLoader__.load({
                   {
                     type: 'button',
                     'data-active': Boolean(cfg.autoRead) || undefined,
-                    onClick: () => voiceStore.updateConfig({ autoRead: !cfg.autoRead }),
+                    onClick: () => saveVoicePreference({ autoRead: !cfg.autoRead }),
                   },
                   cfg.autoRead ? '开启' : '关闭',
                 ),
@@ -2783,7 +3730,7 @@ window.__ModuleLoader__.load({
                     type: 'button',
                     'data-active': cfg.readMode === 'full' || undefined,
                     onClick: () =>
-                      voiceStore.updateConfig({
+                      saveVoicePreference({
                         readMode: cfg.readMode === 'summary' ? 'full' : 'summary',
                       }),
                   },
@@ -2805,7 +3752,7 @@ window.__ModuleLoader__.load({
                     type: 'button',
                     'data-active': Boolean(cfg.companionEnabled) || undefined,
                     onClick: () =>
-                      voiceStore.updateConfig({ companionEnabled: !cfg.companionEnabled }),
+                      saveVoicePreference({ companionEnabled: !cfg.companionEnabled }),
                   },
                   cfg.companionEnabled ? '开启' : '关闭',
                 ),
@@ -2824,7 +3771,7 @@ window.__ModuleLoader__.load({
                   {
                     type: 'button',
                     'data-active': Boolean(cfg.mealReminder) || undefined,
-                    onClick: () => voiceStore.updateConfig({ mealReminder: !cfg.mealReminder }),
+                    onClick: () => saveVoicePreference({ mealReminder: !cfg.mealReminder }),
                   },
                   cfg.mealReminder ? '开启' : '关闭',
                 ),
@@ -3234,8 +4181,10 @@ window.__ModuleLoader__.load({
         /* 没有 overlay 插槽时只影响通知，不影响面板 */
       }
       ctx.slots.inject('sidebar.panellist', () => {
-        function SidebarIcon() {
-          return h(Icon, { size: 18 });
+        function SidebarIcon(props) {
+          const size = props && typeof props.size === 'number' ? props.size : 18;
+          const active = Boolean(props && props.active);
+          return h(Icon, { size, active });
         }
         return ctx.slots.register(
           { name: 'sidebar.panellist', id: ID, order: 62, label: () => '大肥鱼-语音' },
@@ -3252,6 +4201,16 @@ window.__ModuleLoader__.load({
           AssistantReadAction,
         ),
       );
+      ctx.slots.inject('conversation.input.right', () =>
+        ctx.slots.register(
+          {
+            name: 'conversation.input.right',
+            id: 'juzi-breeze-voice-trigger',
+            order: 20,
+          },
+          ComposerVoiceTrigger,
+        ),
+      );
       ctx.slots.inject('conversation.input.dock', () =>
         ctx.slots.register(
           {
@@ -3262,6 +4221,13 @@ window.__ModuleLoader__.load({
           ComposerVoiceBar,
         ),
       );
+      try {
+        ctx.slots.inject('plugins.bundle.config', () =>
+          ctx.slots.register({ name: 'plugins.bundle.config', key: ID }, PluginBundleConfig),
+        );
+      } catch {
+        /* 宿主页尚未提供 plugins.bundle.config 插槽时静默跳过 */
+      }
     }
 
     return { inject: ['slots', 'layout'], apply };

@@ -9,7 +9,7 @@
 | 模块 | 位置 | 作用 |
 |---|---|---|
 | 宿主插件 | `lib/index.js` | Agent 工具注册（`breeze_tts` / `breeze_speak` 等）+ 音色设计/克隆/试听代理 + 智能陪伴 + 定时单飞签到 + 本地回环同步与 TTS 桥接服务 |
-| Web 客户端 | `lib/client.js` | 侧边栏工作台（账户账单、TTS 试音与 WAV 下载、音色工坊、陪伴设置）+ 对话页消息点读按钮 + 自动朗读/播报浮窗 |
+| Web 客户端 | `lib/client.js` | 侧边栏工作台（账户账单、TTS 试音与 WAV 下载、音色工坊、陪伴设置）+ 输入框右侧快捷语音弹层 + 零空闲占位播报条 + 对话消息点读按钮 + 插件管理器原生配置卡片 |
 | Chrome 扩展 | `extensions/breeze-cookie-sync/` | `v1.1.0`，每 6 小时把 `breezeblue.ai` / `breeze.blue` Cookie 推送给本地插件 |
 | 兜底脚本 | `py/breeze_checkin.py` | Cookie 缺失或失效时用 Playwright 隔离浏览器兜底签到 |
 | CLI 工具 | `tools/import_cookies.py` | 把浏览器导出的 Cookie JSON 或 Netscape `cookies.txt` 转成插件登录态 |
@@ -34,6 +34,13 @@
 | **音色工坊** | 0 积分公共试听 / 一句话设计 / 样本克隆 / 删除 | `/api/juzi.breeze.{preview,design,design_audio,design_save,clone,delete_voice}` |
 | **大肥鱼智能陪伴** | 情绪感知语音安慰 + 午/晚餐语音提醒 | `/api/juzi.breeze.companion`（优先调用宿主 `ctx.llm`，6s 超时回退精选台词）、`/api/juzi.breeze.meal` |
 | **本地 TTS 桥接** | 供 `WeChatAgent` 等本机服务零配置调用 | `POST http://127.0.0.1:18766/v1/tts`（直接返回本地 WAV 路径与时长） |
+
+## DSH 0.2.2 原生融合
+
+- **`conversation.input.right`（`juzi-breeze-voice-trigger`）**：在输入框右侧工具栏提供紧凑扬声器按钮（带自动朗读/播报状态点与 `data-window-drag-exclude`），点击弹层可快捷开关自动朗读、切换全文/概要模式、快切常用音色、停止播放或直达完整语音工作台。
+- **零空闲占位 `conversation.input.dock`（`juzi-breeze-composer-bar`）**：空闲时返回 `null` 不占高度，避免与 Todo/Goal/引用栏拥挤；仅在合成、朗读、暂停或语音异常时展开迷你播报条并提供暂停/继续/停止/关闭控制。
+- **`sidebar.panellist` 图标协议**：`SidebarIcon` 接收 `{ size, active }`（默认 `size: 18`），适配侧边栏与 `entry-customization` 的更多菜单。
+- **`plugins.bundle.config`（`key: '@juzi/dsh-breeze'`）**：在 DSH 插件管理器详情页内嵌原生主题配置卡，展示 API 连接、余额、Cookie 同步与今日签到状态，并支持切换自动朗读、朗读模式、默认音色、一键刷新与打开完整工作台。
 
 ## Agent 工具
 

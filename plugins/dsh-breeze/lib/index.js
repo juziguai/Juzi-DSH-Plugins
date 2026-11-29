@@ -138,7 +138,7 @@ function readJson(file, fallback) {
   }
 }
 
-const PKG_VERSION = String(readJson(path.join(PKG_ROOT, 'package.json'), {})?.version || '0.5.0');
+const PKG_VERSION = String(readJson(path.join(PKG_ROOT, 'package.json'), {})?.version || '0.5.1');
 
 function writeJson(file, value) {
   mkdirSync(path.dirname(file), { recursive: true });

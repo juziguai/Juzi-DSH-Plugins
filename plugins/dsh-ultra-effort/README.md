@@ -2,9 +2,9 @@
 
 给 DeepSeek Harness（DSH）输入框提供模型选择、推理强度滑块、紫色星点动效、模型版本角标，以及按会话开启的快速执行（实验）。
 
-## 0.3.2 兼容性说明（DSH 0.2.2-rc.3）
+## 0.3.2 兼容性说明（DSH 0.2.2-rc.3 ~ 0.2.2-rc.5）
 
-Ultra 0.3.2 支持 DSH **`>=0.2.1-rc.3 <0.2.3-0`**，已完成 **0.2.2-rc.3** 对齐验证：
+Ultra 0.3.2 支持 DSH **`>=0.2.1-rc.3 <0.2.3-0`**，已完成 **0.2.2-rc.3 ~ 0.2.2-rc.5** 对齐验证：
 
 - **Agent Teamwork 开关共存（`conversation.input.model.options`）**：不重复声明已由官方 `@deepseek-ai/dsh-client-ui-model-selection` 持有的子槽位，直接订阅并承载 `conversation.input.model.options` 条目（含 DSH 0.2.2 默认挂载的智能体团队协作开关及其 Portal 说明浮层），无条目或子代理会话自动折叠零占位。
 - **动态模型角标优先（`model.badge`）**：优先渲染服务端 `/models` 下发的 `model.badge`（多语言解析 + `neutral` / `info` / `success` / `warning` 语义色调），仅在目录未提供 `badge` 时回退内置 DeepSeek 快照日期表。
