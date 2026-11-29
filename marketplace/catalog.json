@@ -2,7 +2,7 @@
   "title": { "en": "Juzi DSH Plugins", "zh": "橘子 DSH 插件市场" },
   "description": {
     "en": "Juzi's independently installable DeepSeek Harness plugins.",
-    "zh": "橘子自研 DSH 插件：实时变更、模型与推理强度面板、搜索抓取、电脑控制及智能体预设。"
+    "zh": "橘子自研 DSH 插件：实时变更、模型与推理强度面板、搜索抓取、电脑控制、语音工作台及智能体预设。"
   },
   "metadata": {
     "categories": {
@@ -81,6 +81,16 @@
       },
       "author": "Juzi",
       "metadata": { "category": "tools", "keywords": ["windows", "desktop", "automation", "MCP", "电脑控制", "截图", "点击"] }
+    },
+    {
+      "path": "plugins/dsh-breeze",
+      "title": { "en": "Breeze Voice Studio", "zh": "大肥鱼-语音" },
+      "description": {
+        "en": "BreezeBlue account and voice workbench: message playback, voice design, HTTP daily check-in, Chrome extension cookie sync and a local TTS bridge.",
+        "zh": "BreezeBlue 账户与语音工作台：对话点读与自动朗读、音色工坊、情绪预设、积分账单、HTTP 自动签到、Chrome 扩展 Cookie 同步与本地 TTS 桥接。"
+      },
+      "author": "Juzi",
+      "metadata": { "category": "tools", "keywords": ["tts", "voice", "BreezeBlue", "大肥鱼", "语音", "朗读", "签到", "cookie"] }
     },
     {
       "path": "plugins/dsh-preset-unlock",

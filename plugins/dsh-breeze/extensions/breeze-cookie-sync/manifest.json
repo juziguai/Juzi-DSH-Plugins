@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "Breeze Cookie Sync",
+  "version": "1.1.0",
+  "description": "把 BreezeBlue 的登录 Cookie 定时同步给本机 DSH 插件（仅 127.0.0.1，不外发）",
+  "permissions": ["cookies", "alarms", "storage"],
+  "host_permissions": [
+    "*://*.breezeblue.ai/*",
+    "*://breezeblue.ai/*",
+    "*://*.breeze.blue/*",
+    "*://breeze.blue/*",
+    "http://127.0.0.1:18766/*"
+  ],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_popup": "popup.html", "default_title": "Breeze Cookie Sync" }
+}
